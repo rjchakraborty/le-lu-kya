@@ -1,26 +1,53 @@
-import type { PersonaId, RadioClipSpec, SfxType } from '../types';
-
-interface ManifestClip {
-  id: string;
-  src: string;
-}
+import type { SfxType } from '../types';
 
 /**
- * Bumblebee-Style Radio-Stitching Web Audio Engine.
- * Preloads studio neural .mp3 clips (or user drop-in Bollywood/meme .mp3s via /audio/clips.json),
- * applies authentic per-persona radio/cinema EQ filters, stitches clips with FM radio-tuning
- * static bursts, and exposes live analyser levels for the on-screen waveform.
+ * Fluent Real-Time Speech & Subtle Cinema SFX Engine.
+ * - Zero radio static, zero harsh EQ, zero pitch distortion.
+ * - Automatically ranks and selects the smoothest Natural/Neural/Google/Enhanced Indian voice
+ *   available in the user's browser so every subtitle line is spoken cleanly in real time.
+ * - Fires onWordProgress callbacks so the on-screen kinetic words stay in sync with the voice.
  */
-class BumblebeeAudioEngine {
+class FluentNarratorEngine {
   private ctx: AudioContext | null = null;
-  private analyser: AnalyserNode | null = null;
-  private droneOsc: OscillatorNode | null = null;
-  private droneGain: GainNode | null = null;
-  private activeSource: AudioBufferSourceNode | null = null;
   private muted = false;
-  private manifestMap = new Map<string, string>();
-  private manifestPromise: Promise<void> | null = null;
-  private bufferCache = new Map<string, AudioBuffer>();
+  private voices: SpeechSynthesisVoice[] = [];
+  private voicesReadyPromise: Promise<SpeechSynthesisVoice[]> | null = null;
+
+  constructor() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      this.refreshVoices();
+      window.speechSynthesis.onvoiceschanged = () => this.refreshVoices();
+    }
+  }
+
+  private refreshVoices(): SpeechSynthesisVoice[] {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+    const list = window.speechSynthesis.getVoices();
+    if (list.length > 0) {
+      this.voices = list;
+    }
+    return this.voices;
+  }
+
+  private waitForVoices(): Promise<SpeechSynthesisVoice[]> {
+    const existing = this.refreshVoices();
+    if (existing.length > 0) return Promise.resolve(existing);
+    if (this.voicesReadyPromise) return this.voicesReadyPromise;
+
+    this.voicesReadyPromise = new Promise((resolve) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        resolve([]);
+        return;
+      }
+      const timeout = window.setTimeout(() => resolve(this.refreshVoices()), 450);
+      const handler = () => {
+        window.clearTimeout(timeout);
+        resolve(this.refreshVoices());
+      };
+      window.speechSynthesis.addEventListener('voiceschanged', handler, { once: true });
+    });
+    return this.voicesReadyPromise;
+  }
 
   public unlock() {
     if (typeof window === 'undefined') return;
@@ -30,10 +57,6 @@ class BumblebeeAudioEngine {
     if (!AudioCtx) return;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 64;
-      this.analyser.smoothingTimeConstant = 0.72;
-      this.analyser.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -44,200 +67,70 @@ class BumblebeeAudioEngine {
     this.muted = muted;
     if (muted) {
       this.stopSpeech();
-      this.stopDrone();
     }
   }
 
-  public getWaveformBars(count = 14): number[] {
-    if (!this.analyser || this.muted) {
-      return Array.from({ length: count }, () => 0.14);
-    }
-    const data = new Uint8Array(this.analyser.frequencyBinCount);
-    this.analyser.getByteFrequencyData(data);
-    const out: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const idx = Math.min(data.length - 1, Math.floor((i / count) * (data.length * 0.75)));
-      const normalized = Math.max(0.14, Math.min(1, data[idx] / 210));
-      out.push(normalized);
-    }
-    return out;
-  }
-
-  private resolveAssetUrl(path: string): string {
-    const base = import.meta.env.BASE_URL || './';
-    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-    const cleanPath = path.replace(/^\/+/, '');
-    return `${normalizedBase}${cleanPath}`;
-  }
-
-  private async ensureManifest(): Promise<void> {
-    if (this.manifestPromise) return this.manifestPromise;
-    this.manifestPromise = fetch(this.resolveAssetUrl('audio/clips.json'))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const list: ManifestClip[] = Array.isArray(data?.clips) ? data.clips : [];
-        for (const item of list) {
-          if (item.id && item.src) {
-            this.manifestMap.set(item.id, item.src);
-          }
-        }
-      })
-      .catch(() => {});
-    return this.manifestPromise;
-  }
-
-  private async loadBuffer(clipId: string): Promise<AudioBuffer | null> {
-    if (this.bufferCache.has(clipId)) {
-      return this.bufferCache.get(clipId) ?? null;
-    }
-    this.unlock();
-    if (!this.ctx) return null;
-    await this.ensureManifest();
-
-    const rawSrc = this.manifestMap.get(clipId) || `audio/clips/${clipId}.mp3`;
-    const src = this.resolveAssetUrl(rawSrc);
-    try {
-      const res = await fetch(src);
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      const decoded = await this.ctx.decodeAudioData(arr);
-      this.bufferCache.set(clipId, decoded);
-      return decoded;
-    } catch {
-      return null;
-    }
-  }
-
-  public preloadClips(clipIds: string[]) {
-    this.unlock();
-    clipIds.forEach((id) => {
-      void this.loadBuffer(id);
-    });
-  }
-
-  public startDrone(intense: boolean) {
-    if (this.muted) return;
-    this.unlock();
-    if (!this.ctx) return;
-
-    this.stopDrone();
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(intense ? 55 : 65.4, now);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(intense ? 175 : 130, now);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(intense ? 0.042 : 0.028, now + 1.0);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-
-      osc.start(now);
-      this.droneOsc = osc;
-      this.droneGain = gain;
-    } catch {
-      // Ignore
-    }
-  }
-
-  public stopDrone() {
-    if (!this.ctx || !this.droneOsc || !this.droneGain) return;
-    try {
-      const now = this.ctx.currentTime;
-      this.droneGain.gain.cancelScheduledValues(now);
-      this.droneGain.gain.setValueAtTime(this.droneGain.gain.value, now);
-      this.droneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-      const oscToStop = this.droneOsc;
-      window.setTimeout(() => {
-        try {
-          oscToStop.stop();
-          oscToStop.disconnect();
-        } catch {
-          // already stopped
-        }
-      }, 340);
-    } catch {
-      // Ignore
-    }
-    this.droneOsc = null;
-    this.droneGain = null;
-  }
-
-  /**
-   * Plays an authentic Bumblebee FM radio-tuning static flick + dial click!
-   */
-  public playRadioStatic(durationSec = 0.14): Promise<void> {
-    return new Promise((resolve) => {
-      if (this.muted) {
-        window.setTimeout(resolve, 60);
-        return;
-      }
-      this.unlock();
-      if (!this.ctx || !this.analyser) {
-        resolve();
-        return;
-      }
-
-      const ctx = this.ctx;
-      const now = ctx.currentTime;
+  public stopSpeech() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        const len = Math.floor(ctx.sampleRate * durationSec);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          data[i] = (Math.random() * 2 - 1) * 0.7;
-        }
-
-        const noise = ctx.createBufferSource();
-        noise.buffer = buf;
-
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(1100, now);
-        bp.frequency.exponentialRampToValueAtTime(3400, now + durationSec * 0.6);
-        bp.frequency.exponentialRampToValueAtTime(1500, now + durationSec);
-        bp.Q.value = 1.8;
-
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-
-        // Subtle FM tuner chirp
-        const chirp = ctx.createOscillator();
-        const chirpGain = ctx.createGain();
-        chirp.type = 'sine';
-        chirp.frequency.setValueAtTime(1850, now);
-        chirp.frequency.exponentialRampToValueAtTime(640, now + durationSec * 0.8);
-        chirpGain.gain.setValueAtTime(0.035, now);
-        chirpGain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-
-        noise.connect(bp);
-        bp.connect(gain);
-        gain.connect(this.analyser);
-
-        chirp.connect(chirpGain);
-        chirpGain.connect(this.analyser);
-
-        noise.start(now);
-        chirp.start(now);
-        chirp.stop(now + durationSec);
+        window.speechSynthesis.cancel();
       } catch {
         // Ignore
       }
-
-      window.setTimeout(resolve, Math.round(durationSec * 1000));
-    });
+    }
   }
 
+  /**
+   * Scores available browser voices to prefer natural/neural cloud voices
+   * (Microsoft Online Natural, Google Voices, Apple Enhanced/Rishi/Veena)
+   * over robotic legacy OS voices.
+   */
+  private pickBestVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+    if (!voices.length) return null;
+
+    const scoreVoice = (v: SpeechSynthesisVoice): number => {
+      const name = v.name.toLowerCase();
+      const lang = v.lang.toLowerCase();
+      let score = 0;
+
+      // Strongly prefer Indian English for fluent Hinglish & English pronunciation
+      if (lang === 'en-in' || lang === 'en_in') score += 60;
+      else if (lang.startsWith('en-gb') || lang.startsWith('en-us')) score += 35;
+      else if (lang.startsWith('en')) score += 20;
+      else return -100;
+
+      // Prefer neural / natural / cloud voices
+      if (name.includes('natural') || name.includes('online')) score += 50;
+      if (name.includes('neural') || name.includes('wavenet')) score += 45;
+      if (name.includes('google')) score += 38;
+      if (name.includes('enhanced') || name.includes('premium')) score += 35;
+      if (name.includes('neerja') || name.includes('prabhat') || name.includes('rishi') || name.includes('veena')) {
+        score += 30;
+      }
+
+      // Penalize known robotic legacy voices
+      if (name.includes('espeak') || name.includes('festival') || name.includes('compact')) {
+        score -= 50;
+      }
+
+      return score;
+    };
+
+    let best: SpeechSynthesisVoice | null = null;
+    let bestScore = -Infinity;
+    for (const v of voices) {
+      const s = scoreVoice(v);
+      if (s > bestScore) {
+        bestScore = s;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Soft, clean cinema transition accent (no static, no sawtooth drone).
+   */
   public playSfx(type: SfxType) {
     if (this.muted) return;
     this.unlock();
@@ -251,230 +144,168 @@ class BumblebeeAudioEngine {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(type === 'stamp' ? 145 : 112, now);
-        osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-        gain.gain.setValueAtTime(type === 'stamp' ? 0.3 : 0.22, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.frequency.setValueAtTime(type === 'stamp' ? 120 : 92, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.35);
+        gain.gain.setValueAtTime(type === 'stamp' ? 0.16 : 0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.52);
+        osc.stop(now + 0.42);
       } else if (type === 'cash') {
         [880, 1320].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          const t = now + idx * 0.085;
+          const t = now + idx * 0.08;
           osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.13, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.34);
-        });
-      } else if (type === 'siren') {
-        [220, 207.65].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          const filter = ctx.createBiquadFilter();
-          osc.type = 'sawtooth';
-          filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(720, now);
-          const t = now + idx * 0.2;
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.1, t);
+          gain.gain.setValueAtTime(0.08, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-          osc.connect(filter);
-          filter.connect(gain);
+          osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(t);
           osc.stop(t + 0.3);
         });
-      } else if (type === 'riser' || type === 'whoosh') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(95, now);
-        osc.frequency.exponentialRampToValueAtTime(320, now + 0.45);
-        gain.gain.setValueAtTime(0.01, now);
-        gain.gain.linearRampToValueAtTime(0.1, now + 0.38);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.52);
       }
     } catch {
-      // Ignore
+      // Ignore audio errors
     }
   }
 
-  private createPersonaChain(persona: PersonaId): { input: AudioNode; output: AudioNode } {
-    const ctx = this.ctx!;
-    const outGain = ctx.createGain();
-    outGain.gain.value = 1.05;
+  /**
+   * Speaks the exact beat text in real time with natural pitch (1.0) and smooth pacing,
+   * avoiding Chrome's cancel-then-speak jitter bug and syncing word progress.
+   */
+  public async speakBeat(params: {
+    text: string;
+    wordCount: number;
+    minDurationMs: number;
+    signal: AbortSignal;
+    onWordIndex?: (wordIndex: number) => void;
+  }): Promise<void> {
+    const { text, wordCount, minDurationMs, signal, onWordIndex } = params;
+    if (signal.aborted) return;
 
-    if (persona === 'papa-mode') {
-      // Authentic phone-call / intercom EQ
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 340;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 3100;
-      const mid = ctx.createBiquadFilter();
-      mid.type = 'peaking';
-      mid.frequency.value = 1500;
-      mid.gain.value = 4.5;
-      hp.connect(lp);
-      lp.connect(mid);
-      mid.connect(outGain);
-      outGain.gain.value = 1.25;
-      return { input: hp, output: outGain };
-    }
+    const canSpeak =
+      !this.muted &&
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      text.trim().length > 0;
 
-    if (persona === 'breaking-news') {
-      // Crisp TV/FM broadcast presence
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 160;
-      const presence = ctx.createBiquadFilter();
-      presence.type = 'peaking';
-      presence.frequency.value = 2800;
-      presence.gain.value = 3.5;
-      hp.connect(presence);
-      presence.connect(outGain);
-      return { input: hp, output: outGain };
-    }
-
-    if (persona === 'bollywood-drama') {
-      // Warm cinema bass boost
-      const warm = ctx.createBiquadFilter();
-      warm.type = 'lowshelf';
-      warm.frequency.value = 220;
-      warm.gain.value = 4.0;
-      warm.connect(outGain);
-      return { input: warm, output: outGain };
-    }
-
-    if (persona === 'cricket-box') {
-      // Bright stadium broadcast air
-      const air = ctx.createBiquadFilter();
-      air.type = 'highshelf';
-      air.frequency.value = 3200;
-      air.gain.value = 3.5;
-      air.connect(outGain);
-      return { input: air, output: outGain };
-    }
-
-    // radio-rj & finance-shark: clean warm studio mic
-    const studio = ctx.createBiquadFilter();
-    studio.type = 'lowshelf';
-    studio.frequency.value = 180;
-    studio.gain.value = 2.0;
-    studio.connect(outGain);
-    return { input: studio, output: outGain };
-  }
-
-  public stopSpeech() {
-    if (this.activeSource) {
-      try {
-        this.activeSource.onended = null;
-        this.activeSource.stop();
-        this.activeSource.disconnect();
-      } catch {
-        // Ignore
+    if (!canSpeak) {
+      // Smooth reading timer when muted
+      const stepMs = Math.max(140, Math.floor((minDurationMs - 400) / Math.max(1, wordCount)));
+      for (let i = 0; i < wordCount; i++) {
+        if (signal.aborted) return;
+        onWordIndex?.(i);
+        await this.delay(stepMs, signal);
       }
-      this.activeSource = null;
+      await this.delay(450, signal);
+      return;
     }
-  }
 
-  private playSingleBuffer(
-    buffer: AudioBuffer,
-    persona: PersonaId,
-    signal: AbortSignal
-  ): Promise<void> {
+    const voices = await this.waitForVoices();
+    if (signal.aborted) return;
+
+    // Brief 70ms settle prevents Chrome/Safari from clipping the first syllable
+    await this.delay(70, signal);
+    if (signal.aborted) return;
+
     return new Promise((resolve) => {
-      if (signal.aborted || this.muted || !this.ctx || !this.analyser) {
+      if (signal.aborted) {
         resolve();
         return;
       }
 
-      this.stopSpeech();
-      const source = this.ctx.createBufferSource();
-      source.buffer = buffer;
+      let finished = false;
+      let fallbackTimer: number | null = null;
+      let wordFallbackInterval: number | null = null;
+      let boundaryFired = false;
 
-      const chain = this.createPersonaChain(persona);
-      source.connect(chain.input);
-      chain.output.connect(this.analyser);
+      const cleanup = () => {
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        if (wordFallbackInterval !== null) window.clearInterval(wordFallbackInterval);
+      };
 
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        if (this.activeSource === source) {
-          this.activeSource = null;
-        }
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        onWordIndex?.(wordCount - 1);
         resolve();
       };
 
       const onAbort = () => {
-        try {
-          source.stop();
-        } catch {
-          // Ignore
+        this.stopSpeech();
+        done();
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voice = this.pickBestVoice(voices);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = 'en-IN';
+      }
+
+      // Keep natural 1.0 pitch & smooth 1.0 rate — altering pitch causes metallic robotic artifacts
+      utterance.pitch = 1.0;
+      utterance.rate = 1.0;
+      utterance.volume = 1.0;
+
+      // Track spoken word progress cleanly
+      let simulatedIdx = 0;
+      onWordIndex?.(0);
+      const approxWordMs = Math.max(210, Math.floor(minDurationMs / Math.max(1, wordCount)));
+      wordFallbackInterval = window.setInterval(() => {
+        if (boundaryFired || finished) return;
+        simulatedIdx = Math.min(wordCount - 1, simulatedIdx + 1);
+        onWordIndex?.(simulatedIdx);
+      }, approxWordMs);
+
+      utterance.onboundary = (event) => {
+        if (event.name === 'word' || typeof event.charIndex === 'number') {
+          boundaryFired = true;
+          const prefix = text.slice(0, event.charIndex).trim();
+          const spokenIdx = prefix ? prefix.split(/\s+/).length : 0;
+          const mappedIdx = Math.min(
+            wordCount - 1,
+            Math.round((spokenIdx / Math.max(1, text.split(/\s+/).length)) * wordCount)
+          );
+          onWordIndex?.(mappedIdx);
         }
-        finish();
       };
 
-      signal.addEventListener('abort', onAbort, { once: true });
-      source.onended = finish;
+      const startedAt = Date.now();
+      const maxCeilingMs = Math.max(minDurationMs + 5000, 7500);
+      fallbackTimer = window.setTimeout(done, maxCeilingMs);
 
-      this.activeSource = source;
+      const finishSmoothly = () => {
+        cleanup();
+        const elapsed = Date.now() - startedAt;
+        const pad = Math.max(280, minDurationMs - elapsed);
+        fallbackTimer = window.setTimeout(done, pad);
+      };
+
+      utterance.onend = finishSmoothly;
+      utterance.onerror = finishSmoothly;
+
       try {
-        source.start(0);
+        window.speechSynthesis.speak(utterance);
       } catch {
-        finish();
+        finishSmoothly();
       }
     });
   }
 
-  /**
-   * Plays a Bumblebee-stitched sequence of radio/movie persona clips for a beat,
-   * inserting crisp FM static flicks between stations and notifying the UI on every switch.
-   */
-  public async playClipSequence(params: {
-    clips: RadioClipSpec[];
-    minDurationMs: number;
-    signal: AbortSignal;
-    onStationChange?: (clip: RadioClipSpec, isSwitch: boolean) => void;
-  }): Promise<void> {
-    const { clips, minDurationMs, signal, onStationChange } = params;
-    const startedAt = Date.now();
-
-    for (let i = 0; i < clips.length; i++) {
-      if (signal.aborted) return;
-      const clip = clips[i];
-      onStationChange?.(clip, i > 0);
-
-      // Play crisp Bumblebee FM radio static flick on every tune-in
-      await this.playRadioStatic(i === 0 ? 0.11 : 0.14);
-      if (signal.aborted) return;
-
-      if (!this.muted) {
-        const buffer = await this.loadBuffer(clip.id);
-        if (signal.aborted) return;
-        if (buffer) {
-          await this.playSingleBuffer(buffer, clip.persona, signal);
-        }
+  private delay(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
       }
-    }
-
-    if (signal.aborted) return;
-    const elapsed = Date.now() - startedAt;
-    const remaining = Math.max(220, minDurationMs - elapsed);
-    await new Promise<void>((resolve) => {
-      const t = window.setTimeout(resolve, remaining);
+      const t = window.setTimeout(resolve, ms);
       signal.addEventListener(
         'abort',
         () => {
@@ -487,4 +318,4 @@ class BumblebeeAudioEngine {
   }
 }
 
-export const filmyAudio = new BumblebeeAudioEngine();
+export const filmyAudio = new FluentNarratorEngine();

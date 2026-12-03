@@ -1,11 +1,5 @@
-import type {
-  AffordabilityResult,
-  KineticWord,
-  LanguageMode,
-  MonologueBeat,
-  RadioClipSpec,
-} from '../types';
-import { formatCompactINR, formatINR } from '../utils/formatters';
+import type { AffordabilityResult, KineticWord, LanguageMode, MonologueBeat } from '../types';
+import { formatCompactINR, formatINR, spokenINR } from '../utils/formatters';
 
 function tokenize(
   sentence: string,
@@ -22,106 +16,14 @@ function tokenize(
   });
 }
 
-function selectPriceClip(price: number, lang: LanguageMode): RadioClipSpec {
-  const prefix = lang === 'english' ? 'en' : 'hi';
-  if (price >= 1000000) {
-    return {
-      id: `${prefix}_price_crore`,
-      persona: 'cricket-box',
-      station: 'SPORTS LIVE // COMMENTARY',
-      freq: '91.1 FM',
-    };
-  }
-  if (price >= 75000) {
-    return {
-      id: `${prefix}_price_lakh`,
-      persona: 'bollywood-drama',
-      station: 'CH 04 // BOLLYWOOD DRAMA',
-      freq: '101.4 FM',
-    };
-  }
-  if (price >= 10000) {
-    return {
-      id: `${prefix}_price_mid`,
-      persona: lang === 'english' ? 'cricket-box' : 'breaking-news',
-      station: lang === 'english' ? 'SPORTS LIVE // COMMENTARY' : '98.3 FM // BREAKING NEWS',
-      freq: lang === 'english' ? '91.1 FM' : '98.3 FM',
-    };
-  }
-  return {
-    id: `${prefix}_price_small`,
-    persona: 'radio-rj',
-    station: 'LATE NIGHT RJ',
-    freq: '104.8 FM',
-  };
-}
-
-function selectDaysClip(workDays: number, lang: LanguageMode): RadioClipSpec {
-  const prefix = lang === 'english' ? 'en' : 'hi';
-  if (workDays <= 4) {
-    return {
-      id: `${prefix}_days_low`,
-      persona: 'radio-rj',
-      station: 'LATE NIGHT RJ',
-      freq: '104.8 FM',
-    };
-  }
-  if (workDays <= 15) {
-    return {
-      id: `${prefix}_days_mid`,
-      persona: 'cricket-box',
-      station: 'SPORTS LIVE // COMMENTARY',
-      freq: '91.1 FM',
-    };
-  }
-  return {
-    id: `${prefix}_days_high`,
-    persona: 'bollywood-drama',
-    station: 'CH 04 // BOLLYWOOD DRAMA',
-    freq: '101.4 FM',
-  };
-}
-
-function selectVerdictClip(verdict: AffordabilityResult['verdict'], lang: LanguageMode): RadioClipSpec {
-  const prefix = lang === 'english' ? 'en' : 'hi';
-  if (verdict === 'easy') {
-    return {
-      id: `${prefix}_verdict_easy`,
-      persona: 'bollywood-drama',
-      station: 'CH 04 // BOLLYWOOD DRAMA',
-      freq: '101.4 FM',
-    };
-  }
-  if (verdict === 'stretch') {
-    return {
-      id: `${prefix}_verdict_stretch`,
-      persona: 'radio-rj',
-      station: 'LATE NIGHT RJ',
-      freq: '104.8 FM',
-    };
-  }
-  if (verdict === 'risky') {
-    return {
-      id: `${prefix}_verdict_risky`,
-      persona: 'finance-shark',
-      station: 'PODCAST // SHARK REALITY',
-      freq: '107.2 FM',
-    };
-  }
-  return {
-    id: `${prefix}_verdict_disaster`,
-    persona: 'papa-mode',
-    station: 'CALLING // PAPA MODE',
-    freq: '93.5 FM',
-  };
-}
-
 export function buildFilmyMonologue(
   result: AffordabilityResult,
   language: LanguageMode
 ): MonologueBeat[] {
   const priceDisplay = formatINR(result.productPrice);
+  const priceSpoken = spokenINR(result.productPrice);
   const sipDisplay = formatCompactINR(result.sip5YearValue);
+  const sipSpoken = spokenINR(result.sip5YearValue);
   const cityLabel = result.cityProfile.detected ? result.cityProfile.city : 'India';
   const days = result.workDaysRequired;
   const daysLabel = days === 1 ? '1 DAY' : `${days} DAYS`;
@@ -132,52 +34,7 @@ export function buildFilmyMonologue(
       : result.productName;
 
   const isEn = language === 'english';
-  const prefix = isEn ? 'en' : 'hi';
   const isAffordable = result.canAfford;
-
-  // Scene 1 stitches TWO different stations back-to-back like Bumblebee!
-  const introStopClip: RadioClipSpec = isEn
-    ? {
-        id: 'en_intro_stop',
-        persona: 'breaking-news',
-        station: 'BREAKING NEWS',
-        freq: '98.3 FM',
-      }
-    : {
-        id: 'hi_intro_stop',
-        persona: 'papa-mode',
-        station: 'CALLING // PAPA MODE',
-        freq: '93.5 FM',
-      };
-
-  const priceClip = selectPriceClip(result.productPrice, language);
-  const inflationClip: RadioClipSpec = {
-    id: `${prefix}_inflation`,
-    persona: 'breaking-news',
-    station: 'BREAKING NEWS',
-    freq: '98.3 FM',
-  };
-  const daysClip = selectDaysClip(days, language);
-  const surplusClip: RadioClipSpec = isAffordable
-    ? {
-        id: `${prefix}_surplus_ok`,
-        persona: 'finance-shark',
-        station: 'PODCAST // SHARK REALITY',
-        freq: '107.2 FM',
-      }
-    : {
-        id: `${prefix}_surplus_bad`,
-        persona: 'papa-mode',
-        station: 'CALLING // PAPA MODE',
-        freq: '93.5 FM',
-      };
-  const sipClip: RadioClipSpec = {
-    id: `${prefix}_sip_dream`,
-    persona: 'finance-shark',
-    station: 'PODCAST // SHARK REALITY',
-    freq: '107.2 FM',
-  };
-  const verdictClip = selectVerdictClip(result.verdict, language);
 
   const beats: MonologueBeat[] = [
     {
@@ -193,7 +50,10 @@ export function buildFilmyMonologue(
           [priceDisplay]: 'box-gold',
         }
       ),
-      clips: [introStopClip, priceClip],
+      // Spoken text matches visible subtitle word-for-word
+      spokenText: isEn
+        ? `Hold everything! ${priceSpoken} for ${shortProduct}?`
+        : `Ruk ja bhai! ${priceSpoken} ka ${shortProduct}?`,
       cameraEffect: 'slam',
       sfx: 'boom',
       minDurationMs: 2200,
@@ -204,18 +64,19 @@ export function buildFilmyMonologue(
       words: tokenize(
         isEn
           ? `LIVING IN ${cityLabel.toUpperCase()} WITH 5.5% INFLATION IS ALREADY TAXING YOUR WALLET.`
-          : `${cityLabel.toUpperCase()} KA KHARCHA AUR 5.5% MEHANGAI TERA PURSE CHUS RAHE HAIN.`,
+          : `${cityLabel.toUpperCase()} KA KHARCHA AUR 5.5% INFLATION TERA PURSE CHUS RAHE HAIN.`,
         {
           [cityLabel]: 'gold',
           '5.5%': 'crimson',
-          mehangai: 'crimson',
           inflation: 'crimson',
         }
       ),
-      clips: [inflationClip],
+      spokenText: isEn
+        ? `Living in ${cityLabel} with 5.5 percent inflation is already taxing your wallet.`
+        : `${cityLabel} ka kharcha aur 5.5 percent inflation tera purse chus rahe hain.`,
       cameraEffect: 'pan-up',
       sfx: 'whoosh',
-      minDurationMs: 2200,
+      minDurationMs: 2600,
     },
     {
       id: 'work-days',
@@ -234,10 +95,12 @@ export function buildFilmyMonologue(
           trading: 'gold',
         }
       ),
-      clips: [daysClip],
+      spokenText: isEn
+        ? `You are trading ${days} working days for this one click!`
+        : `Is ek click ke liye tujhe ${days} din kaam karna padega!`,
       cameraEffect: days > 12 ? 'shake' : 'zoom-in',
-      sfx: days > 12 ? 'siren' : 'riser',
-      minDurationMs: 2200,
+      sfx: days > 12 ? 'boom' : 'whoosh',
+      minDurationMs: 2500,
     },
     {
       id: 'surplus',
@@ -262,10 +125,16 @@ export function buildFilmyMonologue(
           just: 'emerald',
         }
       ),
-      clips: [surplusClip],
+      spokenText: isEn
+        ? isAffordable
+          ? `This takes just ${surplusPct} percent of your monthly disposable surplus.`
+          : `This wipes out ${surplusPct} percent of your monthly disposable surplus!`
+        : isAffordable
+          ? `Tere mahine ke bachat ka sirf ${surplusPct} percent jayega.`
+          : `Tere mahine ke bachat ka ${surplusPct} percent sidha swaaha!`,
       cameraEffect: isAffordable ? 'zoom-in' : 'shake',
       sfx: isAffordable ? 'cash' : 'boom',
-      minDurationMs: 2200,
+      minDurationMs: 2600,
     },
     {
       id: 'opportunity',
@@ -283,78 +152,89 @@ export function buildFilmyMonologue(
           [sipDisplay]: 'box-gold',
         }
       ),
-      clips: [sipClip],
+      spokenText: isEn
+        ? `Invested at 12 percent, this same money becomes ${sipSpoken} in 5 years.`
+        : `Yahi paisa 12 percent S I P mein 5 saal baad ${sipSpoken} ban sakta tha.`,
       cameraEffect: 'pan-up',
       sfx: 'whoosh',
-      minDurationMs: 2200,
+      minDurationMs: 2700,
     },
   ];
 
-  // Final climax beat
-  const verdictMeta: Record<
-    AffordabilityResult['verdict'],
-    {
-      kicker: string;
-      stat: string;
-      tone: 'emerald' | 'gold' | 'crimson';
-      line: string;
-      hl: Record<string, KineticWord['highlight']>;
-      sfx: MonologueBeat['sfx'];
-    }
-  > = {
-    easy: {
-      kicker: isEn ? 'FINAL VERDICT // BLOCKBUSTER GREENLIGHT' : 'FINAL VERDICT // PICTURE HIT HAI',
-      stat: isEn ? 'GO FOR IT!' : 'HAAN BHAI, LE LE!',
-      tone: 'emerald',
-      line: isEn
-        ? 'YOU EARNED THIS. BUY IT WITH ZERO GUILT AND ENJOY THE UPGRADE!'
-        : 'JA SIMRAN JA, JEE LE APNI ZINDAGI! TU AFFORD KAR SAKTA HAI!',
-      hl: { simran: 'gold', afford: 'emerald', earned: 'gold', zero: 'emerald' },
+  // Final verdict climax beat — exact match between text & voice
+  if (result.verdict === 'easy') {
+    beats.push({
+      id: 'verdict',
+      kicker: isEn ? 'FINAL VERDICT // GREENLIGHT' : 'FINAL VERDICT // PICTURE HIT HAI',
+      statCallout: { text: isEn ? 'GO FOR IT!' : 'HAAN BHAI, LE LE!', tone: 'emerald' },
+      words: tokenize(
+        isEn
+          ? 'YOU EARNED THIS. BUY IT WITH ZERO GUILT!'
+          : 'JA SIMRAN JA, JEE LE APNI ZINDAGI! TU AFFORD KAR SAKTA HAI!',
+        { simran: 'gold', afford: 'emerald', earned: 'gold', zero: 'emerald' }
+      ),
+      spokenText: isEn
+        ? 'Go for it! You earned this. Buy it with zero guilt!'
+        : 'Haan bhai, le le! Ja Simran ja, jee le apni zindagi! Tu afford kar sakta hai!',
+      cameraEffect: 'verdict-stamp',
       sfx: 'cash',
-    },
-    stretch: {
+      minDurationMs: 2800,
+    });
+  } else if (result.verdict === 'stretch') {
+    beats.push({
+      id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // THINK TWICE' : 'FINAL VERDICT // INTERVAL TWIST',
-      stat: isEn ? 'WAIT 48 HOURS' : 'SOCH LE EK BAAR!',
-      tone: 'gold',
-      line: isEn
-        ? 'YOU CAN BUY IT, BUT YOUR SAVINGS WILL FEEL THE BRUISE ALL MONTH.'
-        : 'LE TOH SAKTA HAI, PAR MAHINE KE END MEIN MAGGI KHANI PADEGI!',
-      hl: { maggi: 'box-gold', bruise: 'box-gold', savings: 'gold' },
+      statCallout: { text: isEn ? 'WAIT 48 HOURS' : 'SOCH LE EK BAAR!', tone: 'gold' },
+      words: tokenize(
+        isEn
+          ? 'YOU CAN BUY IT, BUT YOUR SAVINGS WILL FEEL THE BRUISE.'
+          : 'LE TOH SAKTA HAI, PAR MAHINE KE END MEIN MAGGI KHANI PADEGI!',
+        { maggi: 'box-gold', bruise: 'box-gold', savings: 'gold' }
+      ),
+      spokenText: isEn
+        ? 'Wait 48 hours! You can buy it, but your savings will feel the bruise.'
+        : 'Soch le ek baar! Le toh sakta hai, par mahine ke end mein Maggi khani padegi!',
+      cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
-    },
-    risky: {
+      minDurationMs: 2900,
+    });
+  } else if (result.verdict === 'risky') {
+    beats.push({
+      id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // DANGER ZONE' : 'FINAL VERDICT // RED ALERT',
-      stat: isEn ? 'WALK AWAY!' : 'MAT KAR LALA!',
-      tone: 'crimson',
-      line: isEn
-        ? 'DO NOT FALL FOR NO-COST EMI. CLOSE THE TAB AND PROTECT YOUR PEACE!'
-        : 'YE SAB DOGLAPAN HAI! NO-COST EMI KE JAAL MEIN MAT PHAS!',
-      hl: { emi: 'box-crimson', doglapan: 'box-gold', close: 'gold' },
+      statCallout: { text: isEn ? 'WALK AWAY!' : 'MAT KAR LALA!', tone: 'crimson' },
+      words: tokenize(
+        isEn
+          ? 'DO NOT FALL FOR NO-COST EMI. CLOSE THE TAB!'
+          : 'NO-COST EMI KE JAAL MEIN MAT PHAS! TAB BAND KAR AUR SO JA!',
+        { emi: 'box-crimson', close: 'gold', band: 'gold' }
+      ),
+      spokenText: isEn
+        ? 'Walk away! Do not fall for no-cost E M I. Close the tab!'
+        : 'Mat kar lala! No-cost E M I ke jaal mein mat phas! Tab band kar aur so ja!',
+      cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
-    },
-    disaster: {
+      minDurationMs: 3000,
+    });
+  } else {
+    beats.push({
+      id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // HARD PASS' : 'FINAL VERDICT // GAME OVER',
-      stat: isEn ? 'NOT TODAY!' : 'AUKAAT KE BAHAR!',
-      tone: 'crimson',
-      line: isEn
-        ? 'FINANCIAL SELF-SABOTAGE. WISHLIST IT AND LEVEL UP FIRST!'
-        : 'AUKAAT KE BAHAR HAI! TAB BAND KAR AUR CHUP CHAAP SO JA!',
-      hl: { 'self-sabotage.': 'box-crimson', band: 'box-crimson', wishlist: 'gold' },
+      statCallout: { text: isEn ? 'NOT TODAY!' : 'AUKAAT KE BAHAR!', tone: 'crimson' },
+      words: tokenize(
+        isEn
+          ? 'FINANCIAL SELF-SABOTAGE. WISHLIST IT AND LEVEL UP FIRST!'
+          : 'YE KHARIDA TOH BANK BALANCE BOLEGA: MUJHE GHAR JANA HAI!',
+        { 'self-sabotage.': 'box-crimson', ghar: 'box-crimson', wishlist: 'gold' }
+      ),
+      spokenText: isEn
+        ? 'Not today! Financial self-sabotage. Wishlist it and level up first!'
+        : 'Aukaat ke bahar! Ye kharida toh bank balance bolega, mujhe ghar jana hai!',
+      cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
-    },
-  };
-
-  const vm = verdictMeta[result.verdict];
-  beats.push({
-    id: 'verdict',
-    kicker: vm.kicker,
-    statCallout: { text: vm.stat, tone: vm.tone },
-    words: tokenize(vm.line, vm.hl),
-    clips: [verdictClip],
-    cameraEffect: 'verdict-stamp',
-    sfx: vm.sfx,
-    minDurationMs: 2600,
-  });
+      minDurationMs: 3100,
+    });
+  }
 
   return beats;
 }

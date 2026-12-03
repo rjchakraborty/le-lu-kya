@@ -650,79 +650,14 @@ body,
   border-top: 1px solid rgba(244, 241, 234, 0.08);
 }
 
-/* Bumblebee FM Radio-Dial Tuner & Live Waveform */
-.radio-tuner-bar {
-  position: fixed;
-  top: clamp(32px, 6.2vh, 60px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 52;
-  display: inline-flex;
-  align-items: center;
-  gap: 1.1rem;
-  padding: 0.45rem 0.95rem;
-  background: rgba(18, 18, 21, 0.88);
-  border: 1px solid rgba(229, 184, 75, 0.28);
-  border-radius: 4px;
-  backdrop-filter: blur(8px);
-  max-width: 92vw;
+.word-upcoming {
+  opacity: 0.42 !important;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.radio-tuner-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.48rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.radio-icon {
-  color: var(--accent-gold);
-  flex-shrink: 0;
-}
-
-.radio-freq {
-  color: var(--accent-gold);
-  font-weight: 700;
-}
-
-.radio-sep {
-  color: var(--ink-muted);
-}
-
-.radio-station {
-  color: var(--ink-primary);
-}
-
-.radio-waveform {
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  height: 18px;
-}
-
-.wave-bar {
-  width: 2.5px;
-  height: 100%;
-  background: var(--accent-gold);
-  border-radius: 1px;
-  transform-origin: center;
-  transition: transform 0.06s linear;
-}
-
-.monologue-stage.radio-glitch .cinema-camera {
-  filter: contrast(1.35) brightness(1.12);
-  transform: translateX(3px) skewX(-1.5deg);
-}
-
-.monologue-stage.radio-glitch .radio-tuner-bar {
-  border-color: var(--accent-crimson);
-  background: rgba(224, 60, 47, 0.2);
+.word-spoken {
+  opacity: 1 !important;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .cinema-camera {

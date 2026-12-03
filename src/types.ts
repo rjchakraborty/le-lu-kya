@@ -6,21 +6,6 @@ export type CityTier = 1 | 2 | 3;
 
 export type VerdictTier = 'easy' | 'stretch' | 'risky' | 'disaster';
 
-export type PersonaId =
-  | 'papa-mode'
-  | 'radio-rj'
-  | 'breaking-news'
-  | 'bollywood-drama'
-  | 'cricket-box'
-  | 'finance-shark';
-
-export interface RadioClipSpec {
-  id: string;
-  persona: PersonaId;
-  station: string;
-  freq: string;
-}
-
 export interface CityProfile {
   city: string;
   region: string;
@@ -78,7 +63,7 @@ export interface MonologueBeat {
   id: string;
   kicker: string;
   words: KineticWord[];
-  clips: RadioClipSpec[];
+  spokenText: string;
   statCallout?: {
     text: string;
     tone?: 'gold' | 'crimson' | 'emerald';

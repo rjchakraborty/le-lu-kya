@@ -69,7 +69,6 @@ export function App() {
 
   const handleBrandClick = () => {
     filmyAudio.stopSpeech();
-    filmyAudio.stopDrone();
     setStep('landing');
   };
 

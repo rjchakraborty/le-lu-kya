@@ -59,11 +59,14 @@ export type CameraEffect = 'zoom-in' | 'slam' | 'shake' | 'pan-up' | 'verdict-st
 
 export type SfxType = 'boom' | 'whoosh' | 'riser' | 'cash' | 'siren' | 'stamp';
 
+export type AudioStatus = 'idle' | 'speaking' | 'blocked' | 'unavailable' | 'muted';
+
 export interface MonologueBeat {
   id: string;
   kicker: string;
   words: KineticWord[];
   spokenText: string;
+  spokenPrefixWords?: number;
   statCallout?: {
     text: string;
     tone?: 'gold' | 'crimson' | 'emerald';

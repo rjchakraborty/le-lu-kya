@@ -1,5 +1,5 @@
 import type { AffordabilityResult, KineticWord, LanguageMode, MonologueBeat } from '../types';
-import { formatCompactINR, formatINR, spokenINR } from '../utils/formatters';
+import { formatCompactINR, formatINR, spokenINR } from '../utils/formatters.ts';
 
 function tokenize(
   sentence: string,
@@ -16,6 +16,37 @@ function tokenize(
   });
 }
 
+function sanitizeProductForSpeech(raw: string, maxLen = 26): string {
+  const cleaned = raw
+    .replace(/[|—–/\\]+/g, ' ')
+    .replace(/\.{2,}/g, ' ')
+    .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return 'this item';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  const words = cleaned.split(' ');
+  let out = '';
+  for (const word of words) {
+    const candidate = out ? `${out} ${word}` : word;
+    if (candidate.length > maxLen) {
+      if (!out) {
+        return word.slice(0, maxLen);
+      }
+      break;
+    }
+    out = candidate;
+  }
+  return out || cleaned.slice(0, maxLen).trim();
+}
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
 export function buildFilmyMonologue(
   result: AffordabilityResult,
   language: LanguageMode
@@ -28,10 +59,9 @@ export function buildFilmyMonologue(
   const days = result.workDaysRequired;
   const daysLabel = days === 1 ? '1 DAY' : `${days} DAYS`;
   const surplusPct = result.surplusPercent;
+  const spokenProduct = sanitizeProductForSpeech(result.productName, 26);
   const shortProduct =
-    result.productName.length > 26
-      ? `${result.productName.slice(0, 26).trim()}...`
-      : result.productName;
+    result.productName.length > 26 ? `${spokenProduct}...` : result.productName.trim() || spokenProduct;
 
   const isEn = language === 'english';
   const isAffordable = result.canAfford;
@@ -50,10 +80,10 @@ export function buildFilmyMonologue(
           [priceDisplay]: 'box-gold',
         }
       ),
-      // Spoken text matches visible subtitle word-for-word
+      // Spoken text matches visible subtitle word-for-word (with clean product name)
       spokenText: isEn
-        ? `Hold everything! ${priceSpoken} for ${shortProduct}?`
-        : `Ruk ja bhai! ${priceSpoken} ka ${shortProduct}?`,
+        ? `Hold everything! ${priceSpoken} for ${spokenProduct}?`
+        : `Ruk ja bhai! ${priceSpoken} ka ${spokenProduct}?`,
       cameraEffect: 'slam',
       sfx: 'boom',
       minDurationMs: 2200,
@@ -73,7 +103,7 @@ export function buildFilmyMonologue(
       ),
       spokenText: isEn
         ? `Living in ${cityLabel} with 5.5 percent inflation is already taxing your wallet.`
-        : `${cityLabel} ka kharcha aur 5.5 percent inflation tera purse chus rahe hain.`,
+        : `${cityLabel} ka kharcha aur 5.5 percent inflation tera purse choos rahe hain.`,
       cameraEffect: 'pan-up',
       sfx: 'whoosh',
       minDurationMs: 2600,
@@ -161,8 +191,9 @@ export function buildFilmyMonologue(
     },
   ];
 
-  // Final verdict climax beat — exact match between text & voice
+  // Final verdict climax beat — exact match between text & voice, with spokenPrefixWords offset
   if (result.verdict === 'easy') {
+    const prefix = isEn ? 'Go for it!' : 'Haan bhai, le le!';
     beats.push({
       id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // GREENLIGHT' : 'FINAL VERDICT // PICTURE HIT HAI',
@@ -174,13 +205,15 @@ export function buildFilmyMonologue(
         { simran: 'gold', afford: 'emerald', earned: 'gold', zero: 'emerald' }
       ),
       spokenText: isEn
-        ? 'Go for it! You earned this. Buy it with zero guilt!'
-        : 'Haan bhai, le le! Ja Simran ja, jee le apni zindagi! Tu afford kar sakta hai!',
+        ? `${prefix} You earned this. Buy it with zero guilt!`
+        : `${prefix} Ja Simran ja, jee le apni zindagi! Tu afford kar sakta hai!`,
+      spokenPrefixWords: countWords(prefix),
       cameraEffect: 'verdict-stamp',
       sfx: 'cash',
       minDurationMs: 2800,
     });
   } else if (result.verdict === 'stretch') {
+    const prefix = isEn ? 'Wait 48 hours!' : 'Soch le ek baar!';
     beats.push({
       id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // THINK TWICE' : 'FINAL VERDICT // INTERVAL TWIST',
@@ -192,13 +225,15 @@ export function buildFilmyMonologue(
         { maggi: 'box-gold', bruise: 'box-gold', savings: 'gold' }
       ),
       spokenText: isEn
-        ? 'Wait 48 hours! You can buy it, but your savings will feel the bruise.'
-        : 'Soch le ek baar! Le toh sakta hai, par mahine ke end mein Maggi khani padegi!',
+        ? `${prefix} You can buy it, but your savings will feel the bruise.`
+        : `${prefix} Le toh sakta hai, par mahine ke end mein Maggi khani padegi!`,
+      spokenPrefixWords: countWords(prefix),
       cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
       minDurationMs: 2900,
     });
   } else if (result.verdict === 'risky') {
+    const prefix = isEn ? 'Walk away!' : 'Mat kar lala!';
     beats.push({
       id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // DANGER ZONE' : 'FINAL VERDICT // RED ALERT',
@@ -210,13 +245,15 @@ export function buildFilmyMonologue(
         { emi: 'box-crimson', close: 'gold', band: 'gold' }
       ),
       spokenText: isEn
-        ? 'Walk away! Do not fall for no-cost E M I. Close the tab!'
-        : 'Mat kar lala! No-cost E M I ke jaal mein mat phas! Tab band kar aur so ja!',
+        ? `${prefix} Do not fall for no-cost E M I. Close the tab!`
+        : `${prefix} No-cost E M I ke jaal mein mat phas! Tab band kar aur so ja!`,
+      spokenPrefixWords: countWords(prefix),
       cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
       minDurationMs: 3000,
     });
   } else {
+    const prefix = isEn ? 'Not today!' : 'Aukaat ke bahar!';
     beats.push({
       id: 'verdict',
       kicker: isEn ? 'FINAL VERDICT // HARD PASS' : 'FINAL VERDICT // GAME OVER',
@@ -228,8 +265,9 @@ export function buildFilmyMonologue(
         { 'self-sabotage.': 'box-crimson', ghar: 'box-crimson', wishlist: 'gold' }
       ),
       spokenText: isEn
-        ? 'Not today! Financial self-sabotage. Wishlist it and level up first!'
-        : 'Aukaat ke bahar! Ye kharida toh bank balance bolega, mujhe ghar jana hai!',
+        ? `${prefix} Financial self-sabotage. Wishlist it and level up first!`
+        : `${prefix} Ye kharida toh bank balance bolega, mujhe ghar jana hai!`,
+      spokenPrefixWords: countWords(prefix),
       cameraEffect: 'verdict-stamp',
       sfx: 'stamp',
       minDurationMs: 3100,

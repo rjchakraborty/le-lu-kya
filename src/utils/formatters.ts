@@ -49,11 +49,14 @@ export function spokenINR(amount: number): string {
     return `${crores} crore rupees`;
   }
   if (rounded >= 100000) {
-    const lakhs = (rounded / 100000).toFixed(1).replace(/\.0$/, '');
-    return `${lakhs} lakh rupees`;
+    const lakhs = Math.round(rounded / 10000) / 10;
+    if (lakhs >= 100) return '1 crore rupees';
+    const label = Number.isInteger(lakhs) ? `${lakhs}` : `${lakhs.toFixed(1)}`;
+    return `${label} lakh rupees`;
   }
   if (rounded >= 1000) {
     const thousands = Math.round(rounded / 100) / 10;
+    if (thousands >= 100) return '1 lakh rupees';
     const label = Number.isInteger(thousands) ? `${thousands}` : `${thousands.toFixed(1)}`;
     return `${label} thousand rupees`;
   }

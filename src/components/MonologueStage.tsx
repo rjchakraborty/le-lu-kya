@@ -1,27 +1,44 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { FastForward, RotateCcw, SkipForward } from 'lucide-react';
-import type { AffordabilityResult, LanguageMode } from '../types';
+import { FastForward, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import type { AffordabilityResult, AudioStatus, LanguageMode } from '../types';
 import { buildFilmyMonologue } from '../data/monologueBuilder';
 import { filmyAudio } from '../services/filmyAudio';
 
 interface MonologueStageProps {
   result: AffordabilityResult;
   language: LanguageMode;
+  muted: boolean;
   onComplete: () => void;
 }
 
-export function MonologueStage({ result, language, onComplete }: MonologueStageProps) {
+export function MonologueStage({ result, language, muted, onComplete }: MonologueStageProps) {
   const beats = useMemo(() => buildFilmyMonologue(result, language), [result, language]);
   const [beatIndex, setBeatIndex] = useState(0);
   const [replaySeed, setReplaySeed] = useState(0);
-  const [spokenWordIndex, setSpokenWordIndex] = useState(0);
+  const [audioStatus, setAudioStatus] = useState<AudioStatus>(() => filmyAudio.getAudioStatus());
+
+  const beatRunKey = `${beatIndex}-${replaySeed}-${language}-${muted ? 'm' : 'u'}`;
+  const [spokenState, setSpokenState] = useState<{ key: string; index: number }>({
+    key: beatRunKey,
+    index: 0,
+  });
+  const spokenWordIndex = spokenState.key === beatRunKey ? spokenState.index : 0;
 
   const cameraRef = useRef<HTMLDivElement | null>(null);
   const kickerRef = useRef<HTMLDivElement | null>(null);
   const statRef = useRef<HTMLDivElement | null>(null);
   const subtitleRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    return filmyAudio.onStatusChange(setAudioStatus);
+  }, []);
 
   const currentBeat = beats[beatIndex] ?? beats[0];
   const progressPercent = ((beatIndex + 1) / beats.length) * 100;
@@ -29,7 +46,6 @@ export function MonologueStage({ result, language, onComplete }: MonologueStageP
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
-      filmyAudio.stopSpeech();
     };
   }, []);
 
@@ -115,57 +131,73 @@ export function MonologueStage({ result, language, onComplete }: MonologueStageP
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    setSpokenWordIndex(0);
 
-    filmyAudio.playSfx(currentBeat.sfx);
+    let completeTimer: number | null = null;
 
-    filmyAudio
-      .speakBeat({
-        text: currentBeat.spokenText,
-        wordCount: currentBeat.words.length,
-        minDurationMs: currentBeat.minDurationMs,
-        signal: controller.signal,
-        onWordIndex: (idx) => setSpokenWordIndex(idx),
-      })
-      .then(() => {
-        if (controller.signal.aborted) return;
-        if (beatIndex < beats.length - 1) {
-          setBeatIndex((idx) => idx + 1);
-        } else {
-          window.setTimeout(() => {
-            if (!controller.signal.aborted) {
-              onComplete();
-            }
-          }, 450);
-        }
-      });
+    // Defer start by 1 tick so React 19 StrictMode dev double-mount cancels cleanly without double SFX
+    const startTimer = window.setTimeout(() => {
+      if (controller.signal.aborted) return;
+
+      filmyAudio.playSfx(currentBeat.sfx);
+
+      filmyAudio
+        .speakBeat(
+          currentBeat.spokenText,
+          currentBeat.words,
+          currentBeat.minDurationMs,
+          controller.signal,
+          (idx) => setSpokenState({ key: beatRunKey, index: idx }),
+          currentBeat.spokenPrefixWords ?? 0
+        )
+        .then(() => {
+          if (controller.signal.aborted) return;
+          if (beatIndex < beats.length - 1) {
+            setBeatIndex((idx) => idx + 1);
+          } else {
+            completeTimer = window.setTimeout(() => {
+              if (!controller.signal.aborted) {
+                onCompleteRef.current();
+              }
+            }, 450);
+          }
+        });
+    }, 0);
 
     return () => {
+      window.clearTimeout(startTimer);
+      if (completeTimer !== null) {
+        window.clearTimeout(completeTimer);
+      }
       controller.abort();
     };
-  }, [beatIndex, replaySeed, currentBeat, beats.length, onComplete]);
+  }, [beatIndex, replaySeed, currentBeat, beats.length, muted, beatRunKey]);
 
   const handleNextBeat = () => {
+    filmyAudio.unlock();
     abortRef.current?.abort();
-    filmyAudio.stopSpeech();
     if (beatIndex < beats.length - 1) {
-      setBeatIndex((idx) => idx + 1);
+      setBeatIndex((idx) => Math.min(idx + 1, beats.length - 1));
     } else {
-      onComplete();
+      onCompleteRef.current();
     }
   };
 
   const handleReplay = () => {
+    filmyAudio.unlock();
     abortRef.current?.abort();
-    filmyAudio.stopSpeech();
     setBeatIndex(0);
+    setReplaySeed((s) => s + 1);
+  };
+
+  const handleEnableVoice = () => {
+    abortRef.current?.abort();
+    filmyAudio.unlock();
     setReplaySeed((s) => s + 1);
   };
 
   const handleSkipAll = () => {
     abortRef.current?.abort();
-    filmyAudio.stopSpeech();
-    onComplete();
+    onCompleteRef.current();
   };
 
   return (
@@ -212,6 +244,24 @@ export function MonologueStage({ result, language, onComplete }: MonologueStageP
       </div>
 
       <div className="cinema-controls">
+        {!muted && audioStatus === 'blocked' && (
+          <button
+            id="monologue-enable-voice-btn"
+            type="button"
+            className="cinema-audio-recovery-btn"
+            onClick={handleEnableVoice}
+          >
+            <Volume2 size={14} />
+            <span>Tap to Enable Voice</span>
+          </button>
+        )}
+
+        {!muted && audioStatus === 'unavailable' && (
+          <div id="monologue-audio-status" className="cinema-audio-status-badge" role="status">
+            Browser voice unavailable &bull; Visual + SFX mode
+          </div>
+        )}
+
         <div className="cinema-progress-track" aria-hidden="true">
           <div className="cinema-progress-fill" style={{ width: `${progressPercent}%` }} />
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { MapPin, Volume2, VolumeX } from 'lucide-react';
 import type { AffordabilityResult, CityProfile, IncomePeriod, LanguageMode } from './types';
@@ -39,11 +39,15 @@ export function App() {
 
   const handleToggleMute = () => {
     const next = !muted;
+    if (!next) {
+      filmyAudio.unlock();
+    }
     setMuted(next);
     filmyAudio.setMuted(next);
   };
 
   const handleToggleLanguage = () => {
+    filmyAudio.unlock();
     setLanguage((prev) => (prev === 'hinglish' ? 'english' : 'hinglish'));
   };
 
@@ -66,6 +70,10 @@ export function App() {
     setResult(computed);
     setStep('monologue');
   };
+
+  const handleMonologueComplete = useCallback(() => {
+    setStep('receipt');
+  }, []);
 
   const handleBrandClick = () => {
     filmyAudio.stopSpeech();
@@ -147,7 +155,8 @@ export function App() {
             key={`monologue-${result.productPrice}-${language}`}
             result={result}
             language={language}
-            onComplete={() => setStep('receipt')}
+            muted={muted}
+            onComplete={handleMonologueComplete}
           />
         )}
 

@@ -1,7 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { FastForward, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
-import type { AffordabilityResult, AudioStatus, LanguageMode } from '../types';
+import type {
+  AffordabilityResult,
+  AudioStatus,
+  DialogueSelection,
+  LanguageMode,
+} from '../types';
 import { buildFilmyMonologue } from '../data/monologueBuilder';
 import { filmyAudio } from '../services/filmyAudio';
 
@@ -9,11 +14,21 @@ interface MonologueStageProps {
   result: AffordabilityResult;
   language: LanguageMode;
   muted: boolean;
+  selection?: DialogueSelection;
   onComplete: () => void;
 }
 
-export function MonologueStage({ result, language, muted, onComplete }: MonologueStageProps) {
-  const beats = useMemo(() => buildFilmyMonologue(result, language), [result, language]);
+export function MonologueStage({
+  result,
+  language,
+  muted,
+  selection,
+  onComplete,
+}: MonologueStageProps) {
+  const beats = useMemo(
+    () => buildFilmyMonologue(result, language, selection),
+    [result, language, selection]
+  );
   const [beatIndex, setBeatIndex] = useState(0);
   const [replaySeed, setReplaySeed] = useState(0);
   const [audioStatus, setAudioStatus] = useState<AudioStatus>(() => filmyAudio.getAudioStatus());
@@ -228,7 +243,7 @@ export function MonologueStage({ result, language, muted, onComplete }: Monologu
           {currentBeat.words.map((w, i) => {
             const isSpoken = i <= spokenWordIndex;
             return (
-              <span key={`${currentBeat.id}-${i}`}>
+              <span key={`${currentBeat.id}-${language}-${i}`}>
                 <span
                   className={`kinetic-word ${w.highlight ? `hl-${w.highlight}` : ''} ${
                     isSpoken ? 'word-spoken' : 'word-upcoming'
@@ -241,6 +256,12 @@ export function MonologueStage({ result, language, muted, onComplete }: Monologu
             );
           })}
         </div>
+
+        {currentBeat.filmCredit && (
+          <div className="beat-film-credit" aria-hidden="true">
+            {currentBeat.filmCredit}
+          </div>
+        )}
       </div>
 
       <div className="cinema-controls">

@@ -61,12 +61,34 @@ export type SfxType = 'boom' | 'whoosh' | 'riser' | 'cash' | 'siren' | 'stamp';
 
 export type AudioStatus = 'idle' | 'speaking' | 'blocked' | 'unavailable' | 'muted';
 
+export type BeatSlotKey =
+  | 'intro'
+  | 'city-inflation'
+  | 'work-days'
+  | 'surplus:affordable'
+  | 'surplus:unaffordable'
+  | 'opportunity'
+  | 'verdict:easy'
+  | 'verdict:stretch'
+  | 'verdict:risky'
+  | 'verdict:disaster';
+
+export interface DialogueSelection {
+  introId: string;
+  cityId: string;
+  workDaysId: string;
+  surplusId: string;
+  opportunityId: string;
+  verdictId: string;
+}
+
 export interface MonologueBeat {
   id: string;
   kicker: string;
   words: KineticWord[];
   spokenText: string;
   spokenPrefixWords?: number;
+  filmCredit?: string;
   statCallout?: {
     text: string;
     tone?: 'gold' | 'crimson' | 'emerald';

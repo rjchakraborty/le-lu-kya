@@ -273,10 +273,11 @@ describe('buildFilmyMonologue text & word-sync polish', () => {
     );
   });
 
-  it('uses phonetic spelling "choos" in Hinglish Beat 2', () => {
+  it('uses clean phonetic Hinglish without raw symbols or "chus " in Beat 2', () => {
     const beats = buildFilmyMonologue(makeSampleResult(), 'hinglish');
-    assert.ok(beats[1].spokenText.includes('choos rahe hain'));
-    assert.ok(!beats[1].spokenText.includes('chus '));
+    assert.ok(!beats[1].spokenText.toLowerCase().includes('chus '));
+    assert.ok(beats[1].spokenText.includes('5.5 percent'));
+    assert.ok(!beats[1].spokenText.includes('%'));
   });
 
   it('sets accurate spokenPrefixWords on Beat 6 for all 4 verdicts in both languages', () => {

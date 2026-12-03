@@ -1,19 +1,42 @@
-import type { AffordabilityResult, KineticWord, LanguageMode, MonologueBeat } from '../types';
+import type {
+  AffordabilityResult,
+  BeatSlotKey,
+  DialogueSelection,
+  KineticWord,
+  LanguageMode,
+  MonologueBeat,
+} from '../types';
+import {
+  BOLLYWOOD_DIALOGUES,
+  type BollywoodDialogueTemplate,
+  type DialogueContext,
+} from './bollywoodDialogues.ts';
+import { dialogueHistory, type DialogueHistoryStore } from '../utils/dialogueHistory.ts';
 import { formatCompactINR, formatINR, spokenINR } from '../utils/formatters.ts';
 
 function tokenize(
   sentence: string,
   highlights: Record<string, KineticWord['highlight']> = {}
 ): KineticWord[] {
-  return sentence.split(/\s+/).map((raw) => {
-    const clean = raw.replace(/[^a-zA-Z0-9₹%]/g, '').toLowerCase();
-    for (const [key, hl] of Object.entries(highlights)) {
-      if (clean === key.toLowerCase() || raw.toLowerCase().includes(key.toLowerCase())) {
-        return { text: raw, highlight: hl };
+  return sentence
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((raw) => {
+      const clean = raw.replace(/[^a-zA-Z0-9₹%]/g, '').toLowerCase();
+      const rawLower = raw.toLowerCase();
+      for (const [key, hl] of Object.entries(highlights)) {
+        const keyLower = key.toLowerCase();
+        if (
+          clean === keyLower ||
+          rawLower === keyLower ||
+          (keyLower.length >= 4 && rawLower.includes(keyLower))
+        ) {
+          return { text: raw, highlight: hl };
+        }
       }
-    }
-    return { text: raw };
-  });
+      return { text: raw };
+    });
 }
 
 function sanitizeProductForSpeech(raw: string, maxLen = 26): string {
@@ -47,9 +70,67 @@ function countWords(text: string): number {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
+function getSurplusSlot(result: AffordabilityResult): BeatSlotKey {
+  return result.canAfford ? 'surplus:affordable' : 'surplus:unaffordable';
+}
+
+function getVerdictSlot(result: AffordabilityResult): BeatSlotKey {
+  return `verdict:${result.verdict}`;
+}
+
+function resolveTemplate(slot: BeatSlotKey, id?: string): BollywoodDialogueTemplate {
+  const pool = BOLLYWOOD_DIALOGUES[slot];
+  if (id) {
+    const found = pool.find((item) => item.id === id);
+    if (found) return found;
+  }
+  return pool[0];
+}
+
+function formatFilmCredit(template: BollywoodDialogueTemplate): string {
+  return `${template.film} (${template.year})`;
+}
+
+/**
+ * Imperatively picks 6 non-repeating Bollywood dialogue variant IDs for a monologue run,
+ * enforcing cross-session shuffle-bag rotation and within-run film deduplication.
+ * Call only from event handlers (never inside React render / useMemo).
+ */
+export function pickNextDialogueSelection(
+  result: AffordabilityResult,
+  store: DialogueHistoryStore = dialogueHistory
+): DialogueSelection {
+  const surplusSlot = getSurplusSlot(result);
+  const verdictSlot = getVerdictSlot(result);
+
+  const [introId, cityId, workDaysId, surplusId, opportunityId, verdictId] =
+    store.pickRunSelections([
+      { slot: 'intro', candidates: BOLLYWOOD_DIALOGUES.intro },
+      { slot: 'city-inflation', candidates: BOLLYWOOD_DIALOGUES['city-inflation'] },
+      { slot: 'work-days', candidates: BOLLYWOOD_DIALOGUES['work-days'] },
+      { slot: surplusSlot, candidates: BOLLYWOOD_DIALOGUES[surplusSlot] },
+      { slot: 'opportunity', candidates: BOLLYWOOD_DIALOGUES.opportunity },
+      { slot: verdictSlot, candidates: BOLLYWOOD_DIALOGUES[verdictSlot] },
+    ]);
+
+  return {
+    introId,
+    cityId,
+    workDaysId,
+    surplusId,
+    opportunityId,
+    verdictId,
+  };
+}
+
+/**
+ * Pure, deterministic monologue builder.
+ * If `selection` is omitted, deterministically renders index 0 of each beat slot.
+ */
 export function buildFilmyMonologue(
   result: AffordabilityResult,
-  language: LanguageMode
+  language: LanguageMode,
+  selection?: DialogueSelection
 ): MonologueBeat[] {
   const priceDisplay = formatINR(result.productPrice);
   const priceSpoken = spokenINR(result.productPrice);
@@ -59,220 +140,140 @@ export function buildFilmyMonologue(
   const days = result.workDaysRequired;
   const daysLabel = days === 1 ? '1 DAY' : `${days} DAYS`;
   const surplusPct = result.surplusPercent;
-  const spokenProduct = sanitizeProductForSpeech(result.productName, 26);
+  const trimmedProduct = result.productName.trim();
+  const spokenProduct = sanitizeProductForSpeech(trimmedProduct, 26);
   const shortProduct =
-    result.productName.length > 26 ? `${spokenProduct}...` : result.productName.trim() || spokenProduct;
-
-  const isEn = language === 'english';
+    trimmedProduct.length > 26 ? `${spokenProduct}...` : trimmedProduct || spokenProduct;
   const isAffordable = result.canAfford;
 
-  const beats: MonologueBeat[] = [
+  const ctx: DialogueContext = {
+    priceDisplay,
+    priceSpoken,
+    sipDisplay,
+    sipSpoken,
+    cityLabel,
+    days,
+    daysLabel,
+    surplusPct,
+    shortProduct,
+    spokenProduct,
+    isAffordable,
+  };
+
+  const surplusSlot = getSurplusSlot(result);
+  const verdictSlot = getVerdictSlot(result);
+
+  const introTpl = resolveTemplate('intro', selection?.introId);
+  const cityTpl = resolveTemplate('city-inflation', selection?.cityId);
+  const daysTpl = resolveTemplate('work-days', selection?.workDaysId);
+  const surplusTpl = resolveTemplate(surplusSlot, selection?.surplusId);
+  const opportunityTpl = resolveTemplate('opportunity', selection?.opportunityId);
+  const verdictTpl = resolveTemplate(verdictSlot, selection?.verdictId);
+
+  const introLoc = introTpl[language](ctx);
+  const cityLoc = cityTpl[language](ctx);
+  const daysLoc = daysTpl[language](ctx);
+  const surplusLoc = surplusTpl[language](ctx);
+  const opportunityLoc = opportunityTpl[language](ctx);
+  const verdictLoc = verdictTpl[language](ctx);
+
+  const verdictTone: 'emerald' | 'gold' | 'crimson' =
+    result.verdict === 'easy'
+      ? 'emerald'
+      : result.verdict === 'stretch'
+        ? 'gold'
+        : 'crimson';
+
+  const defaultVerdictDuration =
+    result.verdict === 'easy'
+      ? 2800
+      : result.verdict === 'stretch'
+        ? 2900
+        : result.verdict === 'risky'
+          ? 3000
+          : 3100;
+
+  const verdictStatText =
+    verdictLoc.statText ??
+    (verdictLoc.spokenPrefix ? verdictLoc.spokenPrefix.toUpperCase() : result.verdictStamp);
+
+  return [
     {
       id: 'intro',
-      kicker: isEn ? 'SCENE 01 // BEFORE YOU HIT BUY' : 'SCENE 01 // BUY NOW SE PEHLE',
-      words: tokenize(
-        isEn
-          ? `HOLD EVERYTHING! ${priceDisplay} FOR ${shortProduct.toUpperCase()}?`
-          : `RUK JA BHAI! ${priceDisplay} KA ${shortProduct.toUpperCase()}?`,
-        {
-          ruk: 'crimson',
-          hold: 'crimson',
-          [priceDisplay]: 'box-gold',
-        }
-      ),
-      // Spoken text matches visible subtitle word-for-word (with clean product name)
-      spokenText: isEn
-        ? `Hold everything! ${priceSpoken} for ${spokenProduct}?`
-        : `Ruk ja bhai! ${priceSpoken} ka ${spokenProduct}?`,
+      kicker: introLoc.kicker,
+      words: tokenize(introLoc.displayText, introLoc.highlights),
+      spokenText: introLoc.spokenText,
+      filmCredit: formatFilmCredit(introTpl),
       cameraEffect: 'slam',
-      sfx: 'boom',
-      minDurationMs: 2200,
+      sfx: introTpl.sfx ?? 'boom',
+      minDurationMs: introTpl.minDurationMs ?? 2400,
     },
     {
       id: 'city-inflation',
-      kicker: `SCENE 02 // ${cityLabel.toUpperCase()} + 5.5% INFLATION`,
-      words: tokenize(
-        isEn
-          ? `LIVING IN ${cityLabel.toUpperCase()} WITH 5.5% INFLATION IS ALREADY TAXING YOUR WALLET.`
-          : `${cityLabel.toUpperCase()} KA KHARCHA AUR 5.5% INFLATION TERA PURSE CHUS RAHE HAIN.`,
-        {
-          [cityLabel]: 'gold',
-          '5.5%': 'crimson',
-          inflation: 'crimson',
-        }
-      ),
-      spokenText: isEn
-        ? `Living in ${cityLabel} with 5.5 percent inflation is already taxing your wallet.`
-        : `${cityLabel} ka kharcha aur 5.5 percent inflation tera purse choos rahe hain.`,
+      kicker: cityLoc.kicker,
+      words: tokenize(cityLoc.displayText, cityLoc.highlights),
+      spokenText: cityLoc.spokenText,
+      filmCredit: formatFilmCredit(cityTpl),
       cameraEffect: 'pan-up',
-      sfx: 'whoosh',
-      minDurationMs: 2600,
+      sfx: cityTpl.sfx ?? 'whoosh',
+      minDurationMs: cityTpl.minDurationMs ?? 2600,
     },
     {
       id: 'work-days',
-      kicker: isEn ? 'SCENE 03 // THE REAL PRICE TAG' : 'SCENE 03 // PASINE KI KEEMAT',
+      kicker: daysLoc.kicker,
       statCallout: {
         text: `${daysLabel} OF WORK`,
         tone: days > 12 ? 'crimson' : days > 4 ? 'gold' : 'emerald',
       },
-      words: tokenize(
-        isEn
-          ? `YOU ARE TRADING ${days} WORKING DAYS FOR THIS ONE CLICK!`
-          : `IS EK CLICK KE LIYE TUJHE ${days} DIN KAAM KARNA PADEGA!`,
-        {
-          [String(days)]: days > 12 ? 'box-crimson' : 'box-gold',
-          din: 'gold',
-          trading: 'gold',
-        }
-      ),
-      spokenText: isEn
-        ? `You are trading ${days} working days for this one click!`
-        : `Is ek click ke liye tujhe ${days} din kaam karna padega!`,
+      words: tokenize(daysLoc.displayText, daysLoc.highlights),
+      spokenText: daysLoc.spokenText,
+      filmCredit: formatFilmCredit(daysTpl),
       cameraEffect: days > 12 ? 'shake' : 'zoom-in',
-      sfx: days > 12 ? 'boom' : 'whoosh',
-      minDurationMs: 2500,
+      sfx: daysTpl.sfx ?? (days > 12 ? 'boom' : 'whoosh'),
+      minDurationMs: daysTpl.minDurationMs ?? 2600,
     },
     {
       id: 'surplus',
-      kicker: 'SCENE 04 // MONTHLY SURPLUS CHECK',
+      kicker: surplusLoc.kicker,
       statCallout: {
         text: `${surplusPct}% OF SURPLUS`,
         tone: isAffordable ? 'emerald' : 'crimson',
       },
-      words: tokenize(
-        isEn
-          ? isAffordable
-            ? `THIS TAKES JUST ${surplusPct}% OF YOUR MONTHLY DISPOSABLE SURPLUS.`
-            : `THIS WIPES OUT ${surplusPct}% OF YOUR MONTHLY DISPOSABLE SURPLUS!`
-          : isAffordable
-            ? `TERE MAHINE KE BACHAT KA SIRF ${surplusPct}% JAYEGA.`
-            : `TERE MAHINE KE BACHAT KA ${surplusPct}% SIDHA SWAAHA!`,
-        {
-          [`${surplusPct}%`]: isAffordable ? 'emerald' : 'crimson',
-          swaaha: 'box-crimson',
-          wipes: 'box-crimson',
-          sirf: 'emerald',
-          just: 'emerald',
-        }
-      ),
-      spokenText: isEn
-        ? isAffordable
-          ? `This takes just ${surplusPct} percent of your monthly disposable surplus.`
-          : `This wipes out ${surplusPct} percent of your monthly disposable surplus!`
-        : isAffordable
-          ? `Tere mahine ke bachat ka sirf ${surplusPct} percent jayega.`
-          : `Tere mahine ke bachat ka ${surplusPct} percent sidha swaaha!`,
+      words: tokenize(surplusLoc.displayText, surplusLoc.highlights),
+      spokenText: surplusLoc.spokenText,
+      filmCredit: formatFilmCredit(surplusTpl),
       cameraEffect: isAffordable ? 'zoom-in' : 'shake',
-      sfx: isAffordable ? 'cash' : 'boom',
-      minDurationMs: 2600,
+      sfx: surplusTpl.sfx ?? (isAffordable ? 'cash' : 'boom'),
+      minDurationMs: surplusTpl.minDurationMs ?? 2600,
     },
     {
       id: 'opportunity',
-      kicker: isEn ? 'SCENE 05 // 5-YEAR ALTERNATE ENDING' : 'SCENE 05 // 5 SAAL BAAD KA SAPNA',
+      kicker: opportunityLoc.kicker,
       statCallout: {
         text: `${sipDisplay} IN 5 YRS`,
         tone: 'gold',
       },
-      words: tokenize(
-        isEn
-          ? `INVESTED AT 12%, THIS SAME MONEY BECOMES ${sipDisplay} IN 5 YEARS.`
-          : `YAHI PAISA 12% SIP MEIN 5 SAAL BAAD ${sipDisplay} BAN SAKTA THA.`,
-        {
-          '12%': 'gold',
-          [sipDisplay]: 'box-gold',
-        }
-      ),
-      spokenText: isEn
-        ? `Invested at 12 percent, this same money becomes ${sipSpoken} in 5 years.`
-        : `Yahi paisa 12 percent S I P mein 5 saal baad ${sipSpoken} ban sakta tha.`,
+      words: tokenize(opportunityLoc.displayText, opportunityLoc.highlights),
+      spokenText: opportunityLoc.spokenText,
+      filmCredit: formatFilmCredit(opportunityTpl),
       cameraEffect: 'pan-up',
-      sfx: 'whoosh',
-      minDurationMs: 2700,
+      sfx: opportunityTpl.sfx ?? 'whoosh',
+      minDurationMs: opportunityTpl.minDurationMs ?? 2700,
+    },
+    {
+      id: 'verdict',
+      kicker: verdictLoc.kicker,
+      statCallout: {
+        text: verdictStatText,
+        tone: verdictTone,
+      },
+      words: tokenize(verdictLoc.displayText, verdictLoc.highlights),
+      spokenText: verdictLoc.spokenText,
+      spokenPrefixWords: verdictLoc.spokenPrefix ? countWords(verdictLoc.spokenPrefix) : undefined,
+      filmCredit: formatFilmCredit(verdictTpl),
+      cameraEffect: 'verdict-stamp',
+      sfx: verdictTpl.sfx ?? (result.verdict === 'easy' ? 'cash' : 'stamp'),
+      minDurationMs: verdictTpl.minDurationMs ?? defaultVerdictDuration,
     },
   ];
-
-  // Final verdict climax beat — exact match between text & voice, with spokenPrefixWords offset
-  if (result.verdict === 'easy') {
-    const prefix = isEn ? 'Go for it!' : 'Haan bhai, le le!';
-    beats.push({
-      id: 'verdict',
-      kicker: isEn ? 'FINAL VERDICT // GREENLIGHT' : 'FINAL VERDICT // PICTURE HIT HAI',
-      statCallout: { text: isEn ? 'GO FOR IT!' : 'HAAN BHAI, LE LE!', tone: 'emerald' },
-      words: tokenize(
-        isEn
-          ? 'YOU EARNED THIS. BUY IT WITH ZERO GUILT!'
-          : 'JA SIMRAN JA, JEE LE APNI ZINDAGI! TU AFFORD KAR SAKTA HAI!',
-        { simran: 'gold', afford: 'emerald', earned: 'gold', zero: 'emerald' }
-      ),
-      spokenText: isEn
-        ? `${prefix} You earned this. Buy it with zero guilt!`
-        : `${prefix} Ja Simran ja, jee le apni zindagi! Tu afford kar sakta hai!`,
-      spokenPrefixWords: countWords(prefix),
-      cameraEffect: 'verdict-stamp',
-      sfx: 'cash',
-      minDurationMs: 2800,
-    });
-  } else if (result.verdict === 'stretch') {
-    const prefix = isEn ? 'Wait 48 hours!' : 'Soch le ek baar!';
-    beats.push({
-      id: 'verdict',
-      kicker: isEn ? 'FINAL VERDICT // THINK TWICE' : 'FINAL VERDICT // INTERVAL TWIST',
-      statCallout: { text: isEn ? 'WAIT 48 HOURS' : 'SOCH LE EK BAAR!', tone: 'gold' },
-      words: tokenize(
-        isEn
-          ? 'YOU CAN BUY IT, BUT YOUR SAVINGS WILL FEEL THE BRUISE.'
-          : 'LE TOH SAKTA HAI, PAR MAHINE KE END MEIN MAGGI KHANI PADEGI!',
-        { maggi: 'box-gold', bruise: 'box-gold', savings: 'gold' }
-      ),
-      spokenText: isEn
-        ? `${prefix} You can buy it, but your savings will feel the bruise.`
-        : `${prefix} Le toh sakta hai, par mahine ke end mein Maggi khani padegi!`,
-      spokenPrefixWords: countWords(prefix),
-      cameraEffect: 'verdict-stamp',
-      sfx: 'stamp',
-      minDurationMs: 2900,
-    });
-  } else if (result.verdict === 'risky') {
-    const prefix = isEn ? 'Walk away!' : 'Mat kar lala!';
-    beats.push({
-      id: 'verdict',
-      kicker: isEn ? 'FINAL VERDICT // DANGER ZONE' : 'FINAL VERDICT // RED ALERT',
-      statCallout: { text: isEn ? 'WALK AWAY!' : 'MAT KAR LALA!', tone: 'crimson' },
-      words: tokenize(
-        isEn
-          ? 'DO NOT FALL FOR NO-COST EMI. CLOSE THE TAB!'
-          : 'NO-COST EMI KE JAAL MEIN MAT PHAS! TAB BAND KAR AUR SO JA!',
-        { emi: 'box-crimson', close: 'gold', band: 'gold' }
-      ),
-      spokenText: isEn
-        ? `${prefix} Do not fall for no-cost E M I. Close the tab!`
-        : `${prefix} No-cost E M I ke jaal mein mat phas! Tab band kar aur so ja!`,
-      spokenPrefixWords: countWords(prefix),
-      cameraEffect: 'verdict-stamp',
-      sfx: 'stamp',
-      minDurationMs: 3000,
-    });
-  } else {
-    const prefix = isEn ? 'Not today!' : 'Aukaat ke bahar!';
-    beats.push({
-      id: 'verdict',
-      kicker: isEn ? 'FINAL VERDICT // HARD PASS' : 'FINAL VERDICT // GAME OVER',
-      statCallout: { text: isEn ? 'NOT TODAY!' : 'AUKAAT KE BAHAR!', tone: 'crimson' },
-      words: tokenize(
-        isEn
-          ? 'FINANCIAL SELF-SABOTAGE. WISHLIST IT AND LEVEL UP FIRST!'
-          : 'YE KHARIDA TOH BANK BALANCE BOLEGA: MUJHE GHAR JANA HAI!',
-        { 'self-sabotage.': 'box-crimson', ghar: 'box-crimson', wishlist: 'gold' }
-      ),
-      spokenText: isEn
-        ? `${prefix} Financial self-sabotage. Wishlist it and level up first!`
-        : `${prefix} Ye kharida toh bank balance bolega, mujhe ghar jana hai!`,
-      spokenPrefixWords: countWords(prefix),
-      cameraEffect: 'verdict-stamp',
-      sfx: 'stamp',
-      minDurationMs: 3100,
-    });
-  }
-
-  return beats;
 }

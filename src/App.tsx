@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { MapPin, Volume2, VolumeX } from 'lucide-react';
-import type { AffordabilityResult, CityProfile, IncomePeriod, LanguageMode } from './types';
+import type {
+  AffordabilityResult,
+  CityProfile,
+  DialogueSelection,
+  IncomePeriod,
+  LanguageMode,
+} from './types';
 import { DEFAULT_CITY_PROFILE, detectCitySilently } from './services/cityDetector';
 import { calculateAffordability } from './utils/affordability';
+import { pickNextDialogueSelection } from './data/monologueBuilder';
 import { filmyAudio } from './services/filmyAudio';
 import { LandingPage } from './components/LandingPage';
 import { PurchasePage } from './components/PurchasePage';
@@ -20,6 +27,10 @@ export function App() {
   const [muted, setMuted] = useState<boolean>(false);
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
   const [result, setResult] = useState<AffordabilityResult | null>(null);
+  const [dialogueSelection, setDialogueSelection] = useState<DialogueSelection | undefined>(
+    undefined
+  );
+  const [monologueRunId, setMonologueRunId] = useState<number>(0);
 
   // Silently detect user's Indian city in the background via IP geolocation (zero popups)
   useEffect(() => {
@@ -67,6 +78,8 @@ export function App() {
       productName,
       cityProfile,
     });
+    setDialogueSelection(pickNextDialogueSelection(computed));
+    setMonologueRunId((id) => id + 1);
     setResult(computed);
     setStep('monologue');
   };
@@ -152,10 +165,11 @@ export function App() {
 
         {step === 'monologue' && result && (
           <MonologueStage
-            key={`monologue-${result.productPrice}-${language}`}
+            key={`monologue-${monologueRunId}`}
             result={result}
             language={language}
             muted={muted}
+            selection={dialogueSelection}
             onComplete={handleMonologueComplete}
           />
         )}
@@ -166,6 +180,8 @@ export function App() {
             result={result}
             onReplay={() => {
               filmyAudio.unlock();
+              setDialogueSelection(pickNextDialogueSelection(result));
+              setMonologueRunId((id) => id + 1);
               setStep('monologue');
             }}
             onCheckAnother={() => setStep('purchase')}

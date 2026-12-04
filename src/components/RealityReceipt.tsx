@@ -50,7 +50,7 @@ export function RealityReceipt({
             LE LU KYA? // {result.modeLabel.toUpperCase()}
           </div>
           <div className="receipt-sub">
-            CURRENCY: INR (₹) &bull; CPI INFLATION: {(result.inflationRate * 100).toFixed(1)}%
+            CURRENCY: INR (₹) &bull; INDIA REALITY CHECK
           </div>
           <motion.div
             className={`verdict-stamp ${result.verdict}`}

@@ -306,10 +306,248 @@ const MODE_HOOKS: Record<Exclude<DecisionMode, 'product'>, readonly LifeBeatVari
   ],
 };
 
+const MODE_TRUTHS: Record<Exclude<DecisionMode, 'product'>, readonly LifeBeatVariant[]> = {
+  car: [
+    {
+      id: 'car-truth-depreciation',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'SHOWROOM SE BAHAR NIKALTE HI GAADI 15% GIR JAATI HAI — PAR EMI FULL CHALTI HAI!',
+        hl: { '15%': 'box-crimson', emi: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'THE MOMENT YOU DRIVE OUT, YOUR CAR LOSES 15% VALUE — WHILE THE EMI NEVER DROPS!',
+        hl: { '15%': 'box-crimson', emi: 'crimson' },
+      }),
+    },
+    {
+      id: 'car-truth-running',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // ASLI KHARCHA',
+        text: 'GAADI SIRF EMI NAHI — PETROL, INSURANCE, PARKING AUR SERVICE HAR MAHINE KHOON CHUSTE HAIN!',
+        hl: { petrol: 'gold', insurance: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // HIDDEN REALITY',
+        text: 'A CAR IS NEVER JUST EMI — FUEL, INSURANCE, PARKING, AND SERVICE DRAIN YOU MONTHLY!',
+        hl: { fuel: 'gold', drain: 'crimson' },
+      }),
+    },
+    {
+      id: 'car-truth-flex',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: (r) => ({
+        kicker: 'SCENE 02 // FLEX VS REALITY',
+        text: `INSTAGRAM REEL 1 DIN CHALTI HAI — ${r.secondaryMetricValue} 4 SAAL TAK HAR MAHINE KATEGA!`,
+        hl: { reel: 'gold', [r.secondaryMetricValue]: 'box-crimson' },
+      }),
+      english: (r) => ({
+        kicker: 'SCENE 02 // FLEX VS REALITY',
+        text: `THE SHOWROOM FLEX LASTS ONE WEEKEND — ${r.secondaryMetricValue} HITS YOUR ACCOUNT FOR 4 YEARS!`,
+        hl: { flex: 'gold', [r.secondaryMetricValue]: 'box-crimson' },
+      }),
+    },
+  ],
+  home: [
+    {
+      id: 'home-truth-double',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: '20 SAAL KE LOAN MEIN BANK KO ALMOST DOUBLE PAISA MILTA HAI — INTEREST HI ASLI TRAP HAI!',
+        hl: { double: 'box-crimson', interest: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'ON A 20-YEAR LOAN YOU PAY NEARLY DOUBLE — BANK INTEREST IS THE SILENT WEALTH KILLER!',
+        hl: { double: 'box-crimson', interest: 'crimson' },
+      }),
+    },
+    {
+      id: 'home-truth-stamp',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // HIDDEN COSTS',
+        text: 'FLAT PRICE SIRF SHURUAAT HAI — STAMP DUTY, REGISTRATION AUR INTERIORS ALAG SE LAGTE HAIN!',
+        hl: { stamp: 'crimson', interiors: 'gold' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // HIDDEN COSTS',
+        text: 'THE TICKET PRICE IS JUST STEP ONE — STAMP DUTY, REGISTRY, AND INTERIORS HIT EXTRA!',
+        hl: { stamp: 'crimson', extra: 'gold' },
+      }),
+    },
+    {
+      id: 'home-truth-rent',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // RENT VS EMI',
+        text: 'RENT DENA WASTE NAHI HAI — PAR AADHI SALARY EMI MEIN PHASANA 20 SAAL KA JAIL HAI!',
+        hl: { rent: 'emerald', jail: 'box-crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // RENT VS EMI',
+        text: 'RENTING IS NOT DEAD MONEY — LOCKING HALF YOUR PAY INTO A 20-YEAR EMI IS!',
+        hl: { renting: 'emerald', emi: 'box-crimson' },
+      }),
+    },
+  ],
+  shaadi: [
+    {
+      id: 'shaadi-truth-log',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'LOG KYA KAHENGE 2 DIN CHALTA HAI — PAR 13.5% PERSONAL LOAN 3 SAAL TAK RULATA HAI!',
+        hl: { '13.5%': 'box-crimson', loan: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'WHAT WILL RELATIVES SAY LASTS 2 DAYS — A 13.5% WEDDING LOAN HURTS FOR 3 YEARS!',
+        hl: { '13.5%': 'box-crimson', loan: 'crimson' },
+      }),
+    },
+    {
+      id: 'shaadi-truth-paneer',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // ASLI SACH',
+        text: '400 RISHTEDAAR PANEER TIKKA KHA KE BHOOL JAYENGE — BILL SIRF TUMHEIN BHARNA HAI!',
+        hl: { paneer: 'gold', bill: 'box-crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // HARD TRUTH',
+        text: '400 GUESTS WILL FORGET THE MENU BY MONDAY — YOU ARE THE ONE PAYING THE BILL!',
+        hl: { forget: 'gold', bill: 'box-crimson' },
+      }),
+    },
+    {
+      id: 'shaadi-truth-start',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // NEW CHAPTER',
+        text: 'NAYI ZINDAGI MEMORIES SE SHURU HONI CHAHIYE, CREDIT CARD KE BOJH SE NAHI!',
+        hl: { memories: 'emerald', credit: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // NEW CHAPTER',
+        text: 'A MARRIAGE SHOULD START WITH MEMORIES AND PEACE — NOT CREDIT CARD DEBT!',
+        hl: { memories: 'emerald', debt: 'crimson' },
+      }),
+    },
+  ],
+  'quit-job': [
+    {
+      id: 'quit-truth-panic',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'BINA EMERGENCY FUND KE RESIGN KIYA TOH 2ND MONTH MEIN HI DESPERATE OFFER LENA PADEGA!',
+        hl: { emergency: 'gold', desperate: 'box-crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'QUIT WITHOUT RUNWAY AND BY MONTH TWO YOU WILL ACCEPT ANY DESPERATE LOWBALL OFFER!',
+        hl: { runway: 'gold', lowball: 'box-crimson' },
+      }),
+    },
+    {
+      id: 'quit-truth-landlord',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: (r) => ({
+        kicker: 'SCENE 02 // 1 TAREEKH REALITY',
+        text: `SALARY RUK JAATI HAI, PAR ${r.cityProfile.detected ? r.cityProfile.city.toUpperCase() : 'INDIA'} KA LANDLORD 1 TAREEKH KO HI AATA HAI!`,
+        hl: { landlord: 'crimson', salary: 'gold' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // 1ST OF THE MONTH',
+        text: 'YOUR SALARY STOPS ON DAY ONE, BUT YOUR LANDLORD AND GROCERY BILLS NEVER PAUSE!',
+        hl: { landlord: 'crimson', never: 'gold' },
+      }),
+    },
+    {
+      id: 'quit-truth-freedom',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // ASLI FREEDOM',
+        text: 'TRUE FREEDOM TAB AATI HAI JAB 6+ MAHINE KA CASH BANK MEIN HO — BINA PANIC KE!',
+        hl: { freedom: 'emerald', cash: 'gold' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // REAL LEVERAGE',
+        text: 'REAL CAREER LEVERAGE COMES FROM 6+ MONTHS OF LIQUID CASH — NOT ANGRY RESIGNATIONS!',
+        hl: { leverage: 'emerald', cash: 'gold' },
+      }),
+    },
+  ],
+  startup: [
+    {
+      id: 'startup-truth-oxygen',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: '90% STARTUPS IDEA SE NAHI, RUNWAY KHATAM HONE SE BAND HOTE HAIN — CASH IS OXYGEN!',
+        hl: { '90%': 'box-crimson', oxygen: 'gold' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BLINDFOLD OFF',
+        text: 'MOST STARTUPS DO NOT DIE FROM BAD IDEAS — THEY DIE WHEN CASH RUNS OUT!',
+        hl: { cash: 'box-crimson', die: 'crimson' },
+      }),
+    },
+    {
+      id: 'startup-truth-customers',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // FOUNDER TRUTH',
+        text: 'DAY JOB CHHODNE SE PEHLE PAYING CUSTOMERS LAO — PITCH DECK SE GHAR NAHI CHALTA!',
+        hl: { customers: 'emerald', pitch: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // FOUNDER TRUTH',
+        text: 'GET PAYING CUSTOMERS BEFORE QUITTING YOUR SALARY — A PITCH DECK DOES NOT PAY RENT!',
+        hl: { customers: 'emerald', rent: 'crimson' },
+      }),
+    },
+    {
+      id: 'startup-truth-revenue',
+      film: 'Reality Check',
+      year: 2026,
+      hinglish: () => ({
+        kicker: 'SCENE 02 // BURN REALITY',
+        text: 'REVENUE LATE AATA HAI, PAR RENT, SERVER AUR BILLS 1 TAREEKH KO HI AA JAATE HAIN!',
+        hl: { revenue: 'gold', bills: 'crimson' },
+      }),
+      english: () => ({
+        kicker: 'SCENE 02 // BURN REALITY',
+        text: 'REVENUE ALWAYS ARRIVES LATE, WHILE RENT, SERVERS, AND BILLS ARRIVE RIGHT ON TIME!',
+        hl: { revenue: 'gold', bills: 'crimson' },
+      }),
+    },
+  ],
+};
+
 /**
  * Builds a punchy, 5-beat readable Bollywood drama monologue for any of the 6 decision modes.
  * Product mode delegates directly to the 100-template catalog; life modes use short, fun,
- * non-repeating Bollywood variations tailored to each decision's exact numbers.
+ * non-repeating Bollywood variations + blindfold-removing Indian reality facts.
  */
 export function buildDecisionMonologue(
   result: DecisionResult,
@@ -323,8 +561,9 @@ export function buildDecisionMonologue(
   const isEn = language === 'english';
   const mode = result.mode as Exclude<DecisionMode, 'product'>;
   const hookVariant = pickVariant(`hook:${mode}`, MODE_HOOKS[mode]);
+  const truthVariant = pickVariant(`truth:${mode}`, MODE_TRUTHS[mode]);
   const hookLoc = hookVariant[language](result);
-  const city = result.cityProfile.detected ? result.cityProfile.city.toUpperCase() : 'INDIA';
+  const truthLoc = truthVariant[language](result);
   const verdictTone: 'emerald' | 'gold' | 'crimson' =
     result.verdict === 'easy' ? 'emerald' : result.verdict === 'stretch' ? 'gold' : 'crimson';
 
@@ -338,20 +577,15 @@ export function buildDecisionMonologue(
       minDurationMs: 2400,
     },
     {
-      id: `${mode}-headline`,
-      kicker: `SCENE 02 // ${result.headlineMetricLabel}`,
+      id: `${mode}-truth`,
+      kicker: truthLoc.kicker,
       statCallout: {
         text: result.headlineMetricValue,
         tone: result.headlineMetricTone,
       },
-      words: tokenize(
-        isEn
-          ? `IN ${city} WITH 5.5% INFLATION, THIS HITS AT ${result.headlineMetricValue}!`
-          : `${city} AUR 5.5% INFLATION KE SAATH YE SIDHA ${result.headlineMetricValue} PAR AATA HAI!`,
-        { [city]: 'gold', '5.5%': 'crimson', [result.headlineMetricValue]: result.headlineMetricTone === 'crimson' ? 'box-crimson' : 'box-gold' }
-      ),
+      words: tokenize(truthLoc.text, truthLoc.hl),
       cameraEffect: result.headlineMetricTone === 'crimson' ? 'shake' : 'zoom-in',
-      minDurationMs: 2500,
+      minDurationMs: 2600,
     },
     {
       id: `${mode}-secondary`,
@@ -362,7 +596,7 @@ export function buildDecisionMonologue(
       },
       words: tokenize(
         isEn
-          ? `YOUR TAKE-HOME IS ${formatINR(result.netMonthly)}/MO — WATCH THAT ${result.secondaryMetricValue} IMPACT!`
+          ? `YOUR TAKE-HOME IS ${formatINR(result.netMonthly)}/MO — FEEL THAT ${result.secondaryMetricValue} HIT!`
           : `TERI NET SALARY ${formatINR(result.netMonthly)}/MO HAI — YE ${result.secondaryMetricValue} KA PRESSURE DEKH!`,
         { [formatINR(result.netMonthly)]: 'gold', [result.secondaryMetricValue]: result.secondaryMetricTone === 'crimson' ? 'box-crimson' : 'emerald' }
       ),

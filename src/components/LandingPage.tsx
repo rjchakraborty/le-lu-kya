@@ -126,8 +126,8 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
 
       <p className="hero-subcopy">
         {language === 'hinglish'
-          ? 'Pehle sach batao. Gadget, Car, Ghar, Shaadi, Job Chhodna ya Startup — hum India ke tax, city cost aur 5.5% inflation ke hisaab se asli faisla denge.'
-          : 'Start with your honest income in INR. Whether it is a gadget, car, home, wedding, quitting your job, or a startup — we run India-calibrated math and deliver the Bollywood verdict.'}
+          ? 'Pehle sach batao. Gadget, Car, Ghar, Shaadi, Job Chhodna ya Startup — hum aankhon se patti hata ke asli hisaab dikhayenge.'
+          : 'Start with your real numbers in INR. Gadget, car, home, wedding, quitting your job, or a startup — we pull the blindfold off and show the raw Indian math.'}
       </p>
 
       <form onSubmit={handleSubmit} style={{ width: '100%' }} noValidate>

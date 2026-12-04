@@ -180,7 +180,6 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 100 templates x 2 languages
             assert.ok(displayJoined.includes('₹29,990'), `Missing priceDisplay on ${label}`);
           } else if (slot === 'city-inflation') {
             assert.ok(displayJoined.includes('MUMBAI'), `Missing cityLabel in display on ${label}`);
-            assert.ok(displayJoined.includes('5.5%'), `Missing 5.5% in display on ${label}`);
           } else if (slot === 'work-days') {
             assert.ok(displayJoined.includes(String(sampleResult.workDaysRequired)), `Missing days in display on ${label}`);
           } else if (slot === 'surplus:affordable' || slot === 'surplus:unaffordable') {

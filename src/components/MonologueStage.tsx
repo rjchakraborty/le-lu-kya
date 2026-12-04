@@ -1,8 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { FastForward, RotateCcw, SkipForward } from 'lucide-react';
+import { FastForward, Gauge, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import type { AffordabilityResult, DialogueSelection, LanguageMode } from '../types';
 import { buildFilmyMonologue } from '../data/monologueBuilder';
+import {
+  clampMonologueSpeed,
+  computeBeatTiming,
+  formatSpeedLabel,
+  getActiveWordIndex,
+  loadSavedSpeed,
+  MAX_MONOLOGUE_SPEED,
+  MIN_MONOLOGUE_SPEED,
+  saveSpeed,
+} from '../utils/monologueTiming';
 
 interface MonologueStageProps {
   result: AffordabilityResult;
@@ -23,26 +33,74 @@ export function MonologueStage({
   );
   const [beatIndex, setBeatIndex] = useState(0);
   const [replaySeed, setReplaySeed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState<number>(() => loadSavedSpeed());
 
   const beatRunKey = `${beatIndex}-${replaySeed}-${language}`;
-  const [revealState, setRevealState] = useState<{ key: string; index: number }>({
+  const [readerState, setReaderState] = useState<{
+    key: string;
+    activeWord: number;
+    beatProgress: number;
+  }>({
     key: beatRunKey,
-    index: 0,
+    activeWord: 0,
+    beatProgress: 0,
   });
-  const activeWordIndex = revealState.key === beatRunKey ? revealState.index : 0;
+
+  const activeWordIndex = readerState.key === beatRunKey ? readerState.activeWord : 0;
+  const beatProgress = readerState.key === beatRunKey ? readerState.beatProgress : 0;
 
   const cameraRef = useRef<HTMLDivElement | null>(null);
   const kickerRef = useRef<HTMLDivElement | null>(null);
   const statRef = useRef<HTMLDivElement | null>(null);
   const subtitleRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const onCompleteRef = useRef(onComplete);
+  const pausedRef = useRef(paused);
+  const speedRef = useRef(speed);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (timelineRef.current) {
+      if (paused) {
+        timelineRef.current.pause();
+      } else {
+        timelineRef.current.resume();
+      }
+    }
+  }, [paused]);
+
+  useEffect(() => {
+    speedRef.current = speed;
+    saveSpeed(speed);
+    if (timelineRef.current) {
+      timelineRef.current.timeScale(speed);
+    }
+  }, [speed]);
+
+  // Spacebar shortcut to pause/resume comfortably while reading
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPaused((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const currentBeat = beats[beatIndex] ?? beats[0];
-  const progressPercent = ((beatIndex + 1) / beats.length) * 100;
+  const overallProgressPercent = Math.min(
+    100,
+    ((beatIndex + beatProgress) / Math.max(1, beats.length)) * 100
+  );
 
   // GSAP Paisa Decode–style kinetic typography & smooth camera motion per beat
   useLayoutEffect(() => {
@@ -56,6 +114,7 @@ export function MonologueStage({
     const ctx = gsap.context(() => {
       gsap.killTweensOf([camera, kicker, stat, words]);
       const tl = gsap.timeline();
+      tl.timeScale(speedRef.current);
 
       gsap.set(camera, { x: 0, y: 0, scale: 1, opacity: 1, rotation: 0 });
 
@@ -79,16 +138,15 @@ export function MonologueStage({
 
       tl.fromTo(
         words,
-        { opacity: 0, y: 40, scale: 0.88 },
+        { y: 34, scale: 0.9 },
         {
-          opacity: 1,
           y: 0,
           scale: 1,
-          duration: 0.36,
-          stagger: 0.055,
-          ease: 'back.out(1.4)',
+          duration: 0.34,
+          stagger: 0.045,
+          ease: 'back.out(1.35)',
         },
-        0.12
+        0.1
       );
 
       if (currentBeat.cameraEffect === 'slam') {
@@ -116,40 +174,78 @@ export function MonologueStage({
           0
         );
       }
+
+      if (pausedRef.current) {
+        tl.pause();
+      }
+      timelineRef.current = tl;
     }, camera);
 
-    return () => ctx.revert();
+    return () => {
+      timelineRef.current = null;
+      ctx.revert();
+    };
   }, [beatIndex, replaySeed, currentBeat]);
 
-  // Pure visual kinetic word-by-word pacing & automatic beat progression (zero audio)
+  // Smooth RAF-driven subtitle reader with true pause/resume and live speed scaling
   useEffect(() => {
     const wordCount = Math.max(1, currentBeat.words.length);
-    const totalReadingMs = Math.max(currentBeat.minDurationMs, wordCount * 175 + 650);
-    const stepMs = Math.max(115, Math.floor((totalReadingMs - 650) / wordCount));
+    const baseTiming = computeBeatTiming(wordCount, currentBeat.minDurationMs, 1.0);
 
-    let wordCursor = 0;
-    const intervalId = window.setInterval(() => {
-      wordCursor += 1;
-      if (wordCursor < wordCount) {
-        setRevealState({ key: beatRunKey, index: wordCursor });
-      } else {
-        window.clearInterval(intervalId);
+    // Track normalized "1x-equivalent" elapsed milliseconds so changing speed mid-beat is seamless
+    let virtualElapsedMs = 0;
+    let lastFrameTime = performance.now();
+    let rafId = 0;
+    let advanced = false;
+
+    const tick = (now: number) => {
+      const deltaMs = Math.min(100, Math.max(0, now - lastFrameTime));
+      lastFrameTime = now;
+
+      if (!pausedRef.current) {
+        virtualElapsedMs += deltaMs * speedRef.current;
+
+        const nextWord = getActiveWordIndex(virtualElapsedMs, wordCount, baseTiming);
+        const nextProgress = Math.min(1, virtualElapsedMs / baseTiming.totalBeatMs);
+
+        setReaderState((prev) => {
+          if (
+            prev.key === beatRunKey &&
+            prev.activeWord === nextWord &&
+            Math.abs(prev.beatProgress - nextProgress) < 0.015
+          ) {
+            return prev;
+          }
+          return { key: beatRunKey, activeWord: nextWord, beatProgress: nextProgress };
+        });
+
+        if (virtualElapsedMs >= baseTiming.totalBeatMs && !advanced) {
+          advanced = true;
+          if (beatIndex < beats.length - 1) {
+            setBeatIndex((idx) => idx + 1);
+          } else {
+            onCompleteRef.current();
+          }
+          return;
+        }
       }
-    }, stepMs);
 
-    const advanceTimer = window.setTimeout(() => {
-      if (beatIndex < beats.length - 1) {
-        setBeatIndex((idx) => idx + 1);
-      } else {
-        onCompleteRef.current();
-      }
-    }, totalReadingMs + 350);
+      rafId = window.requestAnimationFrame(tick);
+    };
 
+    rafId = window.requestAnimationFrame(tick);
     return () => {
-      window.clearInterval(intervalId);
-      window.clearTimeout(advanceTimer);
+      window.cancelAnimationFrame(rafId);
     };
   }, [beatIndex, replaySeed, currentBeat, beats.length, beatRunKey]);
+
+  const handleTogglePause = () => {
+    setPaused((prev) => !prev);
+  };
+
+  const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSpeed(clampMonologueSpeed(Number(e.target.value)));
+  };
 
   const handleNextBeat = () => {
     if (beatIndex < beats.length - 1) {
@@ -160,6 +256,7 @@ export function MonologueStage({
   };
 
   const handleReplay = () => {
+    setPaused(false);
     setBeatIndex(0);
     setReplaySeed((s) => s + 1);
   };
@@ -170,13 +267,19 @@ export function MonologueStage({
 
   return (
     <section
-      className="monologue-stage"
+      className={`monologue-stage ${paused ? 'is-paused' : ''}`}
       data-verdict={result.verdict}
       aria-live="polite"
       aria-label="Filmy affordability monologue"
     >
       <div className="letterbox-top" aria-hidden="true" />
       <div className="letterbox-bottom" aria-hidden="true" />
+
+      {paused && (
+        <div id="monologue-paused-badge" className="monologue-paused-badge" role="status">
+          PAUSED &bull; TAKE YOUR TIME READING
+        </div>
+      )}
 
       <div ref={cameraRef} className="cinema-camera">
         <div ref={kickerRef} className="beat-kicker">
@@ -194,13 +297,16 @@ export function MonologueStage({
 
         <div ref={subtitleRef} className="kinetic-subtitle">
           {currentBeat.words.map((w, i) => {
-            const isRevealed = i <= activeWordIndex;
+            const readerClass =
+              i < activeWordIndex
+                ? 'word-spoken'
+                : i === activeWordIndex
+                  ? 'word-active'
+                  : 'word-upcoming';
             return (
               <span key={`${currentBeat.id}-${language}-${i}`}>
                 <span
-                  className={`kinetic-word ${w.highlight ? `hl-${w.highlight}` : ''} ${
-                    isRevealed ? 'word-spoken' : 'word-upcoming'
-                  }`}
+                  className={`kinetic-word ${w.highlight ? `hl-${w.highlight}` : ''} ${readerClass}`}
                 >
                   {w.text}
                 </span>
@@ -219,9 +325,45 @@ export function MonologueStage({
 
       <div className="cinema-controls">
         <div className="cinema-progress-track" aria-hidden="true">
-          <div className="cinema-progress-fill" style={{ width: `${progressPercent}%` }} />
+          <div
+            className="cinema-progress-fill"
+            style={{ width: `${overallProgressPercent.toFixed(1)}%` }}
+          />
         </div>
+
+        <div className="cinema-speed-row">
+          <label htmlFor="monologue-speed-slider" className="speed-label">
+            <Gauge size={13} />
+            <span>Speed</span>
+          </label>
+          <input
+            id="monologue-speed-slider"
+            type="range"
+            min={MIN_MONOLOGUE_SPEED}
+            max={MAX_MONOLOGUE_SPEED}
+            step={0.1}
+            value={speed}
+            onChange={handleSpeedChange}
+            className="speed-slider"
+            aria-label="Monologue reading speed"
+            aria-valuetext={formatSpeedLabel(speed)}
+          />
+          <span id="monologue-speed-value" className="speed-value">
+            {formatSpeedLabel(speed)}
+          </span>
+        </div>
+
         <div className="cinema-btn-row">
+          <button
+            id="monologue-pause-btn"
+            type="button"
+            className={`cinema-ctrl-btn ${paused ? 'is-active' : ''}`}
+            onClick={handleTogglePause}
+            aria-pressed={paused}
+          >
+            {paused ? <Play size={13} /> : <Pause size={13} />}
+            <span>{paused ? 'Resume' : 'Pause'}</span>
+          </button>
           <button
             id="monologue-replay-btn"
             type="button"

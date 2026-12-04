@@ -113,8 +113,8 @@ function beatIndexForSlot(slot: BeatSlotKey): number {
   return 5;
 }
 
-describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)', () => {
-  it('contains 6 distinct templates per slot across all 10 slots with unique IDs and 20+ classic films', () => {
+describe('BOLLYWOOD_DIALOGUES catalog integrity (all 100 templates x 2 languages)', () => {
+  it('contains 10 distinct templates per slot across all 10 slots with unique IDs and 35+ classic films', () => {
     assert.equal(ALL_BEAT_SLOTS.length, 10);
 
     const allIds = new Set<string>();
@@ -123,7 +123,7 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)
 
     for (const slot of ALL_BEAT_SLOTS) {
       const pool = BOLLYWOOD_DIALOGUES[slot];
-      assert.ok(pool.length >= 6, `Expected >= 6 variants for slot ${slot}, got ${pool.length}`);
+      assert.ok(pool.length >= 10, `Expected >= 10 variants for slot ${slot}, got ${pool.length}`);
       const slotFilms = new Set<string>();
 
       for (const tpl of pool) {
@@ -140,8 +140,8 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)
       }
     }
 
-    assert.equal(totalTemplates, 60);
-    assert.ok(allFilms.size >= 20, `Expected >= 20 distinct films, got ${allFilms.size}`);
+    assert.equal(totalTemplates, 100);
+    assert.ok(allFilms.size >= 35, `Expected >= 35 distinct films, got ${allFilms.size}`);
   });
 
   it('enforces display, metric, pacing, and film-credit invariants across all 60 templates x 2 languages', () => {
@@ -230,10 +230,14 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
       session2.pickFromSlot('city-inflation', candidates),
       session2.pickFromSlot('city-inflation', candidates),
       session2.pickFromSlot('city-inflation', candidates),
+      session2.pickFromSlot('city-inflation', candidates),
+      session2.pickFromSlot('city-inflation', candidates),
+      session2.pickFromSlot('city-inflation', candidates),
+      session2.pickFromSlot('city-inflation', candidates),
     ];
 
     const combined = new Set([...seenInSession1, ...seenInSession2]);
-    assert.equal(combined.size, 6, 'Session 2 must skip all variants seen in Session 1');
+    assert.equal(combined.size, candidates.length, 'Session 2 must skip all variants seen in Session 1');
   });
 
   it('deduplicates films within a single 6-beat monologue run', () => {
@@ -248,8 +252,8 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
       }
     }
 
-    // Run 6 consecutive full monologues and check within-run film uniqueness
-    for (let run = 0; run < 6; run++) {
+    // Run 10 consecutive full monologues and check within-run film uniqueness
+    for (let run = 0; run < 10; run++) {
       const sel = pickNextDialogueSelection(result, store);
       const ids = [
         sel.introId,
@@ -293,10 +297,10 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
     // 3. null storage (SSR / Node / disabled localStorage) — in-memory fallback still avoids repeats
     const storeNull = createDialogueHistoryStore({ storage: null, rng: makeSeededRng(3) });
     const nullPicks = new Set<string>();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < BOLLYWOOD_DIALOGUES.opportunity.length; i++) {
       nullPicks.add(storeNull.pickFromSlot('opportunity', BOLLYWOOD_DIALOGUES.opportunity));
     }
-    assert.equal(nullPicks.size, 6);
+    assert.equal(nullPicks.size, BOLLYWOOD_DIALOGUES.opportunity.length);
 
     // 4. Throwing storage (SecurityError / QuotaExceededError)
     const throwingStorage: StorageLike = {
@@ -309,10 +313,10 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
     };
     const storeThrow = createDialogueHistoryStore({ storage: throwingStorage, rng: makeSeededRng(4) });
     const throwPicks = new Set<string>();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < BOLLYWOOD_DIALOGUES['work-days'].length; i++) {
       throwPicks.add(storeThrow.pickFromSlot('work-days', BOLLYWOOD_DIALOGUES['work-days']));
     }
-    assert.equal(throwPicks.size, 6);
+    assert.equal(throwPicks.size, BOLLYWOOD_DIALOGUES['work-days'].length);
   });
 
   it('keeps in-memory fallback when setItem throws QuotaExceededError on pre-populated storage', () => {
@@ -333,10 +337,10 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
       },
     };
 
-    // Deterministic worst-case rng = () => 0 (previously repeated 5/5 times)
+    // Deterministic worst-case rng = () => 0
     const storeZero = createDialogueHistoryStore({ storage: quotaStorage, rng: () => 0 });
     const zeroPicks: string[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 20; i++) {
       zeroPicks.push(storeZero.pickFromSlot('intro', BOLLYWOOD_DIALOGUES.intro));
     }
     for (let i = 1; i < zeroPicks.length; i++) {
@@ -349,7 +353,7 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
     assert.equal(
       new Set(zeroPicks).size,
       BOLLYWOOD_DIALOGUES.intro.length,
-      'All 6/6 intro variants must be visited without starvation'
+      'All 10/10 intro variants must be visited without starvation'
     );
     assert.ok(
       zeroPicks.includes('intro-sholay-sambha'),
@@ -365,7 +369,7 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
     for (let i = 1; i < randPicks.length; i++) {
       assert.notEqual(randPicks[i], randPicks[i - 1], `Back-to-back repeat at draw ${i}`);
     }
-    assert.equal(new Set(randPicks).size, 6);
+    assert.equal(new Set(randPicks).size, BOLLYWOOD_DIALOGUES.intro.length);
   });
 
   it('blocks prototype pollution and strips unknown keys from persisted storage', () => {
@@ -447,7 +451,7 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
         );
       }
 
-      // 3. Uniform coverage of all 36 active variants (6 slots x 6 variants)
+      // 3. Uniform coverage of all 60 active variants (6 slots x 10 variants) -> ~10 draws each in 100 sessions
       const activeSlots: BeatSlotKey[] = [
         'intro',
         'city-inflation',
@@ -460,8 +464,8 @@ describe('dialogueHistory shuffle-bag non-repetition & storage resilience', () =
         for (const tpl of BOLLYWOOD_DIALOGUES[slot]) {
           const seenCount = counts.get(tpl.id) ?? 0;
           assert.ok(
-            seenCount >= 12 && seenCount <= 22,
-            `Expected uniform coverage [12..22] for ${tpl.id} in verdict=${verdict}, got ${seenCount}`
+            seenCount >= 7 && seenCount <= 14,
+            `Expected uniform coverage [7..14] for ${tpl.id} in verdict=${verdict}, got ${seenCount}`
           );
         }
       }

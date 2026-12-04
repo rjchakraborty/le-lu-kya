@@ -1,4 +1,5 @@
 import type { BeatSlotKey, KineticWord } from '../types';
+import { EXTRA_BOLLYWOOD_DIALOGUES } from './bollywoodDialoguesExtra.ts';
 
 export interface DialogueContext {
   priceDisplay: string;
@@ -46,7 +47,7 @@ export const ALL_BEAT_SLOTS: readonly BeatSlotKey[] = [
   'verdict:disaster',
 ] as const;
 
-export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogueTemplate[]> = {
+const BASE_BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogueTemplate[]> = {
   // =========================================================================
   // BEAT 1: INTRO — Price Shock (6 variants, 6 distinct films)
   // =========================================================================
@@ -1778,5 +1779,39 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
         };
       },
     },
+  ],
+};
+
+export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogueTemplate[]> = {
+  intro: [...BASE_BOLLYWOOD_DIALOGUES.intro, ...EXTRA_BOLLYWOOD_DIALOGUES.intro],
+  'city-inflation': [
+    ...BASE_BOLLYWOOD_DIALOGUES['city-inflation'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['city-inflation'],
+  ],
+  'work-days': [...BASE_BOLLYWOOD_DIALOGUES['work-days'], ...EXTRA_BOLLYWOOD_DIALOGUES['work-days']],
+  'surplus:affordable': [
+    ...BASE_BOLLYWOOD_DIALOGUES['surplus:affordable'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['surplus:affordable'],
+  ],
+  'surplus:unaffordable': [
+    ...BASE_BOLLYWOOD_DIALOGUES['surplus:unaffordable'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['surplus:unaffordable'],
+  ],
+  opportunity: [...BASE_BOLLYWOOD_DIALOGUES.opportunity, ...EXTRA_BOLLYWOOD_DIALOGUES.opportunity],
+  'verdict:easy': [
+    ...BASE_BOLLYWOOD_DIALOGUES['verdict:easy'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['verdict:easy'],
+  ],
+  'verdict:stretch': [
+    ...BASE_BOLLYWOOD_DIALOGUES['verdict:stretch'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['verdict:stretch'],
+  ],
+  'verdict:risky': [
+    ...BASE_BOLLYWOOD_DIALOGUES['verdict:risky'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['verdict:risky'],
+  ],
+  'verdict:disaster': [
+    ...BASE_BOLLYWOOD_DIALOGUES['verdict:disaster'],
+    ...EXTRA_BOLLYWOOD_DIALOGUES['verdict:disaster'],
   ],
 };

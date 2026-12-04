@@ -1,10 +1,10 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react';
-import type { AffordabilityResult } from '../types';
-import { formatCompactINR, formatINR } from '../utils/formatters';
+import { Check, Compass, RefreshCw, RotateCcw, Share2 } from 'lucide-react';
+import type { DecisionResult } from '../types';
 
 interface RealityReceiptProps {
-  result: AffordabilityResult;
+  result: DecisionResult;
   onReplay: () => void;
   onCheckAnother: () => void;
   onStartOver: () => void;
@@ -16,9 +16,25 @@ export function RealityReceipt({
   onCheckAnother,
   onStartOver,
 }: RealityReceiptProps) {
-  const cityLabel = result.cityProfile.detected
-    ? `${result.cityProfile.city} (Tier ${result.cityProfile.tier})`
-    : `India Avg (Tier ${result.cityProfile.tier})`;
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(result.shareText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      // Fallback for older browsers / restricted clipboard
+      const ta = document.createElement('textarea');
+      ta.value = result.shareText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    }
+  };
 
   return (
     <motion.main
@@ -30,9 +46,11 @@ export function RealityReceipt({
     >
       <article className="receipt-card" aria-label="Affordability Reality Receipt">
         <header className="receipt-header">
-          <div className="receipt-brand">LE LU KYA? // REALITY RECEIPT</div>
+          <div className="receipt-brand">
+            LE LU KYA? // {result.modeLabel.toUpperCase()}
+          </div>
           <div className="receipt-sub">
-            CURRENCY: INR (₹) • CPI INFLATION: {(result.inflationRate * 100).toFixed(1)}%
+            CURRENCY: INR (₹) &bull; CPI INFLATION: {(result.inflationRate * 100).toFixed(1)}%
           </div>
           <motion.div
             className={`verdict-stamp ${result.verdict}`}
@@ -45,53 +63,25 @@ export function RealityReceipt({
         </header>
 
         <div className="receipt-rows">
-          <div className="receipt-row">
-            <span className="label">ITEM</span>
-            <span className="value">{result.productName}</span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">PRICE TAG</span>
-            <span className="value">{formatINR(result.productPrice)}</span>
-          </div>
-
-          <hr className="receipt-divider" />
-
-          <div className="receipt-row">
-            <span className="label">EST. NET MONTHLY TAKE-HOME</span>
-            <span className="value">{formatINR(result.netMonthly)}</span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">DETECTED LOCATION</span>
-            <span className="value">{cityLabel}</span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">INFLATION-ADJ. ESSENTIALS</span>
-            <span className="value">-{formatINR(result.inflationAdjustedEssentials)}</span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">MONTHLY DISPOSABLE SURPLUS</span>
-            <span className="value">{formatINR(result.monthlyDisposableSurplus)}</span>
-          </div>
-
-          <hr className="receipt-divider" />
-
-          <div className="receipt-row">
-            <span className="label">WORK-DAYS REQUIRED</span>
-            <span className="value">
-              {result.workDaysRequired} days ({result.workHoursRequired} hrs)
-            </span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">% OF MONTHLY SURPLUS</span>
-            <span className="value">{result.surplusPercent}%</span>
-          </div>
-          <div className="receipt-row">
-            <span className="label">5-YR OPPORTUNITY COST (12% SIP)</span>
-            <span className="value">{formatCompactINR(result.sip5YearValue)}</span>
-          </div>
+          {result.receiptRows.map((row, idx) => (
+            <div key={`${row.label}-${idx}`}>
+              {row.dividerBefore && <hr className="receipt-divider" />}
+              <div className="receipt-row">
+                <span className="label">{row.label}</span>
+                <span className="value">{row.value}</span>
+              </div>
+            </div>
+          ))}
         </div>
 
-        <div className="receipt-highlight-box">{result.verdictSummary}</div>
+        <div className="receipt-highlight-box">
+          <strong>THE VERDICT:</strong> {result.verdictSummary}
+        </div>
+
+        <div id="receipt-safe-target" className="receipt-target-box">
+          <strong>SAFE TARGET / WHEN CAN I?</strong>
+          <div>{result.safeTargetAdvice}</div>
+        </div>
       </article>
 
       <div className="receipt-actions">
@@ -101,13 +91,23 @@ export function RealityReceipt({
         </button>
 
         <button
+          id="receipt-share-btn"
+          type="button"
+          className="btn-ghost"
+          onClick={handleCopyShare}
+        >
+          {copied ? <Check size={16} /> : <Share2 size={16} />}
+          <span>{copied ? 'Roast Copied!' : 'Copy Roast'}</span>
+        </button>
+
+        <button
           id="receipt-another-btn"
           type="button"
           className="btn-ghost"
           onClick={onCheckAnother}
         >
-          <ShoppingBag size={16} />
-          <span>Check Another Product</span>
+          <Compass size={16} />
+          <span>Try Another Decision</span>
         </button>
 
         <button
@@ -117,7 +117,7 @@ export function RealityReceipt({
           onClick={onStartOver}
         >
           <RefreshCw size={15} />
-          <span>Change Income</span>
+          <span>Edit Profile</span>
         </button>
       </div>
     </motion.main>

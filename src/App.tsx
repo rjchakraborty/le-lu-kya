@@ -2,29 +2,39 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { MapPin } from 'lucide-react';
 import type {
-  AffordabilityResult,
   CityProfile,
+  DecisionInput,
+  DecisionMode,
+  DecisionResult,
   DialogueSelection,
-  IncomePeriod,
   LanguageMode,
+  UserFinancialProfile,
 } from './types';
 import { DEFAULT_CITY_PROFILE, detectCitySilently } from './services/cityDetector';
-import { calculateAffordability } from './utils/affordability';
+import { evaluateDecision } from './utils/decisionEngine';
 import { pickNextDialogueSelection } from './data/monologueBuilder';
 import { LandingPage } from './components/LandingPage';
-import { PurchasePage } from './components/PurchasePage';
+import { DecisionHubPage } from './components/DecisionHubPage';
 import { MonologueStage } from './components/MonologueStage';
 import { RealityReceipt } from './components/RealityReceipt';
 
-type AppStep = 'landing' | 'purchase' | 'monologue' | 'receipt';
+type AppStep = 'landing' | 'hub' | 'monologue' | 'receipt';
+
+const INITIAL_PROFILE: UserFinancialProfile = {
+  income: 0,
+  period: 'monthly',
+  savings: 0,
+  existingMonthlyEmi: 0,
+  supportingFamily: false,
+};
 
 export function App() {
   const [step, setStep] = useState<AppStep>('landing');
-  const [income, setIncome] = useState<number>(0);
-  const [period, setPeriod] = useState<IncomePeriod>('monthly');
+  const [profile, setProfile] = useState<UserFinancialProfile>(INITIAL_PROFILE);
+  const [lastMode, setLastMode] = useState<DecisionMode>('product');
   const [language, setLanguage] = useState<LanguageMode>('hinglish');
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
-  const [result, setResult] = useState<AffordabilityResult | null>(null);
+  const [result, setResult] = useState<DecisionResult | null>(null);
   const [dialogueSelection, setDialogueSelection] = useState<DialogueSelection | undefined>(
     undefined
   );
@@ -33,8 +43,8 @@ export function App() {
   // Silently detect user's Indian city in the background via IP geolocation (zero popups)
   useEffect(() => {
     let active = true;
-    detectCitySilently().then((profile) => {
-      if (active) setCityProfile(profile);
+    detectCitySilently().then((detected) => {
+      if (active) setCityProfile(detected);
     });
     return () => {
       active = false;
@@ -50,21 +60,23 @@ export function App() {
     setLanguage((prev) => (prev === 'hinglish' ? 'english' : 'hinglish'));
   };
 
-  const handleIncomeSubmit = (nextIncome: number, nextPeriod: IncomePeriod) => {
-    setIncome(nextIncome);
-    setPeriod(nextPeriod);
-    setStep('purchase');
+  const handleProfileSubmit = (nextProfile: UserFinancialProfile) => {
+    setProfile(nextProfile);
+    setStep('hub');
   };
 
-  const handlePurchaseSubmit = (productName: string, productPrice: number) => {
-    const computed = calculateAffordability({
-      incomeInput: income,
-      incomePeriod: period,
-      productPrice,
-      productName,
+  const handleDecisionSubmit = (input: DecisionInput) => {
+    setLastMode(input.mode);
+    const computed = evaluateDecision({
+      profile,
       cityProfile,
+      input,
     });
-    setDialogueSelection(pickNextDialogueSelection(computed));
+    if (computed.productAffordability) {
+      setDialogueSelection(pickNextDialogueSelection(computed.productAffordability));
+    } else {
+      setDialogueSelection(undefined);
+    }
     setMonologueRunId((id) => id + 1);
     setResult(computed);
     setStep('monologue');
@@ -119,21 +131,20 @@ export function App() {
         {step === 'landing' && (
           <LandingPage
             key="landing"
-            initialIncome={income}
-            initialPeriod={period}
+            initialProfile={profile}
             language={language}
-            onSubmit={handleIncomeSubmit}
+            onSubmit={handleProfileSubmit}
           />
         )}
 
-        {step === 'purchase' && (
-          <PurchasePage
-            key="purchase"
-            income={income}
-            period={period}
+        {step === 'hub' && (
+          <DecisionHubPage
+            key="hub"
+            profile={profile}
+            initialMode={lastMode}
             language={language}
             onBack={() => setStep('landing')}
-            onSubmit={handlePurchaseSubmit}
+            onSubmit={handleDecisionSubmit}
           />
         )}
 
@@ -152,11 +163,13 @@ export function App() {
             key="receipt"
             result={result}
             onReplay={() => {
-              setDialogueSelection(pickNextDialogueSelection(result));
+              if (result.productAffordability) {
+                setDialogueSelection(pickNextDialogueSelection(result.productAffordability));
+              }
               setMonologueRunId((id) => id + 1);
               setStep('monologue');
             }}
-            onCheckAnother={() => setStep('purchase')}
+            onCheckAnother={() => setStep('hub')}
             onStartOver={() => setStep('landing')}
           />
         )}

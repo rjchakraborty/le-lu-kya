@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { FastForward, Gauge, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
-import type { AffordabilityResult, DialogueSelection, LanguageMode } from '../types';
-import { buildFilmyMonologue } from '../data/monologueBuilder';
+import type { DecisionResult, DialogueSelection, LanguageMode } from '../types';
+import { buildDecisionMonologue } from '../data/lifeMonologueBuilder';
 import {
   clampMonologueSpeed,
   computeBeatTiming,
@@ -15,7 +15,7 @@ import {
 } from '../utils/monologueTiming';
 
 interface MonologueStageProps {
-  result: AffordabilityResult;
+  result: DecisionResult;
   language: LanguageMode;
   selection?: DialogueSelection;
   onComplete: () => void;
@@ -28,7 +28,7 @@ export function MonologueStage({
   onComplete,
 }: MonologueStageProps) {
   const beats = useMemo(
-    () => buildFilmyMonologue(result, language, selection),
+    () => buildDecisionMonologue(result, language, selection),
     [result, language, selection]
   );
   const [beatIndex, setBeatIndex] = useState(0);

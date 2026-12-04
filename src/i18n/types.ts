@@ -113,3 +113,17 @@ export interface LanguagePack {
   lifeTruths: Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>;
   lifeImpacts: Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>;
 }
+
+/** Modular expansion pack merged cleanly onto a base LanguagePack in registry.ts */
+export interface LanguagePackExpansion {
+  productIntro?: readonly RegionalBeatVariant[];
+  productReality?: readonly RegionalBeatVariant[];
+  productWorkDays?: readonly RegionalBeatVariant[];
+  productSurplusOk?: readonly RegionalBeatVariant[];
+  productSurplusBad?: readonly RegionalBeatVariant[];
+  productOpportunity?: readonly RegionalBeatVariant[];
+  verdicts?: Partial<Record<VerdictTier, readonly RegionalBeatVariant[]>>;
+  lifeHooks?: Partial<Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>>;
+  lifeTruths?: Partial<Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>>;
+  lifeImpacts?: Partial<Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>>;
+}

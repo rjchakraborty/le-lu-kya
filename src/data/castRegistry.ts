@@ -9,18 +9,32 @@ export type CastId =
   | 'akshay'
   | 'heroine'
   | 'mogambo'
+  | 'rajpal'
+  | 'pankaj'
+  | 'munnabhai'
+  | 'manoj'
   | 'vadivelu'
   | 'rajini'
   | 'kamal'
   | 'vijay'
+  | 'santhanam'
+  | 'suriya'
+  | 'yogibabu'
   | 'brahmanandam'
   | 'allu'
   | 'mahesh'
   | 'prabhas'
+  | 'ntr'
+  | 'pawan'
   | 'uttam'
   | 'feluda'
   | 'mithun'
+  | 'jatayu'
+  | 'utpal'
+  | 'bhanu'
   | 'ashok'
+  | 'laxmikant'
+  | 'archi'
   | 'munimji';
 
 export type CastMood =
@@ -254,22 +268,162 @@ export const CAST_DATASET: Record<CastId, CastMember> = {
   mithun: {
     id: 'mithun',
     fileName: 'mithun.webp',
-    canonicalName: 'Mithun / Utpal Dutt',
+    canonicalName: 'Mithun Chakraborty',
     industry: 'Tollygunge',
     mood: 'intense',
     accent: '#ef4444',
     accentSecondary: '#f5b82e',
     reactionTag: 'MARBO EKHANE',
   },
+  jatayu: {
+    id: 'jatayu',
+    fileName: 'jatayu.webp',
+    canonicalName: 'Santosh Dutta / Jatayu',
+    industry: 'Tollygunge',
+    mood: 'comedy',
+    accent: '#f5b82e',
+    accentSecondary: '#22d3ee',
+    reactionTag: 'HIGHLY SUSPICIOUS!',
+  },
+  utpal: {
+    id: 'utpal',
+    fileName: 'utpal.webp',
+    canonicalName: 'Utpal Dutt',
+    industry: 'Tollygunge',
+    mood: 'villain',
+    accent: '#a855f7',
+    accentSecondary: '#f5b82e',
+    reactionTag: 'E BARO KATHIN',
+  },
+  bhanu: {
+    id: 'bhanu',
+    fileName: 'bhanu.webp',
+    canonicalName: 'Bhanu / Paran Bandopadhyay',
+    industry: 'Tollygunge',
+    mood: 'comedy',
+    accent: '#14b8a6',
+    accentSecondary: '#f5b82e',
+    reactionTag: 'MASIMA MALPOA!',
+  },
+  rajpal: {
+    id: 'rajpal',
+    fileName: 'rajpal.webp',
+    canonicalName: 'Rajpal Yadav',
+    industry: 'Bollywood',
+    mood: 'comedy',
+    accent: '#f97316',
+    accentSecondary: '#facc15',
+    reactionTag: 'PAANI PAANI!',
+  },
+  pankaj: {
+    id: 'pankaj',
+    fileName: 'pankaj.webp',
+    canonicalName: 'Pankaj Tripathi',
+    industry: 'Bollywood',
+    mood: 'classic',
+    accent: '#f59e0b',
+    accentSecondary: '#14b8a6',
+    reactionTag: 'GURUJEE GYAN',
+  },
+  munnabhai: {
+    id: 'munnabhai',
+    fileName: 'munnabhai.webp',
+    canonicalName: 'Munna Bhai / Circuit',
+    industry: 'Bollywood',
+    mood: 'mass',
+    accent: '#f59e0b',
+    accentSecondary: '#ec4899',
+    reactionTag: 'TENSION NAHI!',
+  },
+  manoj: {
+    id: 'manoj',
+    fileName: 'manoj.webp',
+    canonicalName: 'Manoj Bajpayee',
+    industry: 'Bollywood',
+    mood: 'intense',
+    accent: '#ef4444',
+    accentSecondary: '#f59e0b',
+    reactionTag: 'MINIMUM GUY',
+  },
+  santhanam: {
+    id: 'santhanam',
+    fileName: 'santhanam.webp',
+    canonicalName: 'Santhanam / Vivek',
+    industry: 'Kollywood',
+    mood: 'comedy',
+    accent: '#22d3ee',
+    accentSecondary: '#ec4899',
+    reactionTag: 'COUNTER PUNCH!',
+  },
+  suriya: {
+    id: 'suriya',
+    fileName: 'suriya.webp',
+    canonicalName: 'Suriya',
+    industry: 'Kollywood',
+    mood: 'intense',
+    accent: '#f97316',
+    accentSecondary: '#ef4444',
+    reactionTag: 'ROLEX SIR',
+  },
+  yogibabu: {
+    id: 'yogibabu',
+    fileName: 'yogibabu.webp',
+    canonicalName: 'Yogi Babu',
+    industry: 'Kollywood',
+    mood: 'comedy',
+    accent: '#84cc16',
+    accentSecondary: '#f5b82e',
+    reactionTag: 'ENNAMMA IPPADI!',
+  },
+  ntr: {
+    id: 'ntr',
+    fileName: 'ntr.webp',
+    canonicalName: 'Jr. NTR / Ram Charan',
+    industry: 'Tollywood',
+    mood: 'mass',
+    accent: '#f97316',
+    accentSecondary: '#3b82f6',
+    reactionTag: 'RRR MASS',
+  },
+  pawan: {
+    id: 'pawan',
+    fileName: 'pawan.webp',
+    canonicalName: 'Pawan Kalyan',
+    industry: 'Tollywood',
+    mood: 'mass',
+    accent: '#ef4444',
+    accentSecondary: '#f5b82e',
+    reactionTag: 'POWER STAR',
+  },
   ashok: {
     id: 'ashok',
     fileName: 'ashok.webp',
-    canonicalName: 'Ashok Saraf / Laxmikant',
+    canonicalName: 'Ashok Saraf',
     industry: 'Marathi Cinema',
     mood: 'comedy',
     accent: '#f97316',
     accentSecondary: '#ec4899',
     reactionTag: 'DHANANJAY MANE',
+  },
+  laxmikant: {
+    id: 'laxmikant',
+    fileName: 'laxmikant.webp',
+    canonicalName: 'Laxmikant Berde',
+    industry: 'Marathi Cinema',
+    mood: 'comedy',
+    accent: '#f59e0b',
+    accentSecondary: '#22d3ee',
+    reactionTag: 'LAKSHYA!',
+  },
+  archi: {
+    id: 'archi',
+    fileName: 'archi.webp',
+    canonicalName: 'Rinku Rajguru (Archi)',
+    industry: 'Marathi Cinema',
+    mood: 'glam',
+    accent: '#ec4899',
+    accentSecondary: '#f59e0b',
+    reactionTag: 'MARATHIT SANGITLA',
   },
   munimji: {
     id: 'munimji',
@@ -333,14 +487,26 @@ const SPEAKER_MATCH_RULES: readonly SpeakerMatchRule[] = [
       'अस्सल हिशोब',
     ],
   },
-  // Tamil Kollywood
+  // Tamil Kollywood (dedicated portraits first)
+  {
+    castId: 'santhanam',
+    keywords: ['santhanam', 'சந்தானம்', 'vivek', 'விவேக்', 'goundamani', 'கவுண்டமணி', 'பாஸ் என்கிற பாஸ்கரன்'],
+  },
+  {
+    castId: 'yogibabu',
+    keywords: ['yogi babu', 'யோகி பாபு', 'yogibabu'],
+  },
+  {
+    castId: 'suriya',
+    keywords: ['suriya', 'சூர்யா', 'சூரரைப் போற்று', 'ரோலக்ஸ்'],
+  },
   {
     castId: 'vadivelu',
-    keywords: ['vadivelu', 'வடிவேலு', 'கைப்புள்ள', 'நேசமணி', 'சந்தானம்', 'santhanam', 'goundamani', 'vivek', 'yogi babu'],
+    keywords: ['vadivelu', 'வடிவேலு', 'கைப்புள்ள', 'நேசமணி', 'வின்னர்'],
   },
   {
     castId: 'rajini',
-    keywords: ['rajini', 'ரஜினிகாந்த்', 'பாட்ஷா', 'படையப்பா', 'எந்திரன்'],
+    keywords: ['rajini', 'ரஜினிகாந்த்', 'பாட்ஷா', 'படையப்பா', 'எந்திரன்', 'ஜெயிலர்'],
   },
   {
     castId: 'kamal',
@@ -348,56 +514,100 @@ const SPEAKER_MATCH_RULES: readonly SpeakerMatchRule[] = [
   },
   {
     castId: 'vijay',
-    keywords: ['vijay', 'விஜய்', 'சூர்யா', 'suriya', 'மாஸ்டர்', 'கில்லி', 'சூரரைப் போற்று'],
+    keywords: ['vijay', 'விஜய்', 'மாஸ்டர்', 'கில்லி', 'லியோ'],
   },
   // Telugu Tollywood
   {
+    castId: 'ntr',
+    keywords: ['ntr', 'ఎన్టీఆర్', 'రామ్ చరణ్', 'ram charan', 'rrr'],
+  },
+  {
+    castId: 'pawan',
+    keywords: ['pawan', 'పవన్ కళ్యాణ్', 'గబ్బర్ సింగ్', 'అత్తారింటికి'],
+  },
+  {
     castId: 'brahmanandam',
-    keywords: ['brahmanandam', 'బ్రహ్మానందం', 'నవీన్ పొలిశెట్టి', 'నవీన్', 'భట్టు', 'జయసూర్య', 'పద్మశ్రీ', 'sunil', 'vennela'],
+    keywords: ['brahmanandam', 'బ్రహ్మానందం', 'నవీన్ పొలిశెట్టి', 'నవీన్', 'భట్టు', 'జయసూర్య', 'పద్మశ్రీ', 'sunil', 'సునీల్', 'vennela', 'వెన్నెల కిషోర్'],
   },
   {
     castId: 'allu',
-    keywords: ['allu', 'अल्लू अर्जुन', 'అల్లు అర్జున్', 'పుష్ప', 'पुष्पा', 'pushpa'],
+    keywords: ['allu', 'अल्लू अर्जुन', 'అల్లు అర్జున్', 'పుష్ప', 'पुष्पा', 'pushpa', 'అల వైకుంఠపురములో'],
   },
   {
     castId: 'mahesh',
-    keywords: ['mahesh', 'మహేష్ బాబు', 'పవన్ కళ్యాణ్', 'pawan', 'పోకిరి', 'అతడు', 'దూకుడు', 'ఖలేజా'],
+    keywords: ['mahesh', 'మహేష్ బాబు', 'పోకిరి', 'అతడు', 'దూకుడు', 'ఖలేజా', 'బిజినెస్‌మ్యాన్'],
   },
   {
     castId: 'prabhas',
-    keywords: ['prabhas', 'ప్రభాస్', 'ఎన్టీఆర్', 'రామ్ చరణ్', 'బాహుబలి', 'rrr'],
+    keywords: ['prabhas', 'ప్రభాస్', 'బాహుబలి', 'సలార్'],
   },
   // Bengali Tollygunge
+  {
+    castId: 'jatayu',
+    keywords: ['jatayu', 'জটায়ু', 'সন্তোষ দত্ত', 'santosh dutta'],
+  },
+  {
+    castId: 'utpal',
+    keywords: ['utpal', 'উৎপল দত্ত', 'হীরক রাজার', 'গোলমাল'],
+  },
+  {
+    castId: 'bhanu',
+    keywords: ['bhanu', 'ভানু', 'পরাণ', 'paran', 'রবি ঘোষ', 'রবি ঘোষ ও তপেন', 'রুদ্রনীল', 'খরাজ'],
+  },
   {
     castId: 'uttam',
     keywords: ['uttam', 'উত্তম কুমার', 'প্রসেনজিৎ', 'দেব', 'নায়ক', 'চ্যালেঞ্জ'],
   },
   {
     castId: 'feluda',
-    keywords: ['feluda', 'সৌমিত্র', 'সন্তোষ দত্ত', 'জটায়ু', 'রবি ঘোষ', 'তপেন', 'রুদ্রনীল', 'সোনার কেল্লা', 'ফেলুনাথ', 'গুপী'],
+    keywords: ['feluda', 'সৌমিত্র', 'ফেলুদা', 'সোনার কেল্লা', 'ফেলুনাথ', 'গুপী'],
   },
   {
     castId: 'mithun',
-    keywords: ['mithun', 'মিঠুন', 'উৎপল দত্ত', 'ফাটাকেষ্ট', 'হীরক রাজার'],
+    keywords: ['mithun', 'মিঠুন', 'ফাটাকেষ্ট'],
   },
   // Marathi Cinema
   {
-    castId: 'ashok',
-    keywords: ['ashok', 'अशोक सराफ', 'लक्ष्मीकांत बेर्डे', 'प्रथमेश परब', 'स्वप्नील जोशी', 'अंकुश चौधरी', 'रितेश देशमुख', 'धनंजय माने', 'दगडू'],
+    castId: 'laxmikant',
+    keywords: ['laxmikant', 'लक्ष्मीकांत बेर्डे', 'लक्ष्या', 'झपाटलेला', 'धूमधडाका'],
   },
-  // Heroines / Divas (across Hindi, Marathi, Telugu)
+  {
+    castId: 'archi',
+    keywords: ['rinku', 'रिंकू राजगुरू', 'आर्ची', 'archi', 'सैराट', 'sairat'],
+  },
+  {
+    castId: 'ashok',
+    keywords: ['ashok', 'अशोक सराफ', 'प्रथमेश परब', 'स्वप्नील जोशी', 'अंकुश चौधरी', 'रितेश देशमुख', 'धनंजय माने', 'दगडू', 'मकरंद अनासपुरे', 'भरत जाधव'],
+  },
+  // Heroines / Divas (Hindi & Telugu)
   {
     castId: 'heroine',
-    keywords: ['kareena', 'करीना कपूर', 'alia', 'आलिया भट्ट', 'रिंकू राजगुरू', 'आर्ची', 'రమ్యకృష్ణ', 'శివగామి', 'deepika', 'priyanka', 'sairat', 'सैराट'],
+    keywords: ['kareena', 'करीना कपूर', 'alia', 'आलिया भट्ट', 'రమ్యకృష్ణ', 'శివగామి', 'deepika', 'priyanka', 'विद्या बालन', 'कंगना'],
   },
   // Bollywood Legends
   {
+    castId: 'rajpal',
+    keywords: ['rajpal', 'राजपाल यादव', 'छोटा पंडित', 'बंड्या', 'चुप चुप के', 'भूल भुलैया'],
+  },
+  {
+    castId: 'pankaj',
+    keywords: ['pankaj', 'पंकज त्रिपाठी', 'कालीन भैया', 'मिर्ज़ापुर', 'स्त्री'],
+  },
+  {
+    castId: 'munnabhai',
+    keywords: ['munna bhai', 'munnabhai', 'संजय दत्त', 'sanjay', 'अरशद वारसी', 'arshad', 'सर्किट', 'मुन्ना भाई'],
+  },
+  {
+    castId: 'manoj',
+    keywords: ['manoj', 'मनोज बाजपेयी', 'सरदार ख़ान', 'तिग्मांशु', 'गैंग्स ऑफ़ वासेपुर', 'फैमिली मैन'],
+  },
+  {
     castId: 'baburao',
-    keywords: ['paresh', 'baburao', 'परेश रावल', 'बाबूराव', 'arshad', 'अरशद वारसी', 'संजय दत्त', 'sanjay', 'हेरा फेरी', 'hera pheri'],
+    keywords: ['paresh', 'baburao', 'परेश रावल', 'बाबूराव', 'हेरा फेरी', 'hera pheri'],
   },
   {
     castId: 'gabbar',
-    keywords: ['amjad', 'gabbar', 'अमजद ख़ान', 'गब्बर', 'तिग्मांशु', 'मनोज बाजपेयी', 'manoj', 'प्रवीण तरडे', 'नागराज मंजुळे', 'शोले', 'sholay'],
+    keywords: ['amjad', 'gabbar', 'अमजद ख़ान', 'गब्बर', 'प्रवीण तरडे', 'नागराज मंजुळे', 'शोले', 'sholay'],
   },
   {
     castId: 'mogambo',

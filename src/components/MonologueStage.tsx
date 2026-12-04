@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { FastForward, Gauge, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
-import type { DecisionResult } from '../types';
+import type { BeatSpeaker, DecisionResult } from '../types';
 import type { LanguagePack } from '../i18n/types';
 import { buildLocalizedMonologue } from '../data/localizedMonologueBuilder';
+import { CastReactionCard } from './CastReactionCard';
+import { VerdictBurstCanvas } from './VerdictBurstCanvas';
 import {
   clampMonologueSpeed,
   computeBeatTiming,
@@ -18,7 +20,7 @@ import {
 interface MonologueStageProps {
   result: DecisionResult;
   pack: LanguagePack;
-  onComplete: () => void;
+  onComplete: (verdictSpeaker?: BeatSpeaker) => void;
 }
 
 export function MonologueStage({ result, pack, onComplete }: MonologueStageProps) {
@@ -27,6 +29,7 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
     void replaySeed;
     return buildLocalizedMonologue(result, pack);
   }, [result, pack, replaySeed]);
+  const verdictSpeaker = beats[beats.length - 1]?.speaker;
   const [beatIndex, setBeatIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<number>(() => loadSavedSpeed());
@@ -215,7 +218,7 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
           if (beatIndex < beats.length - 1) {
             setBeatIndex((idx) => idx + 1);
           } else {
-            onCompleteRef.current();
+            onCompleteRef.current(verdictSpeaker);
           }
           return;
         }
@@ -228,7 +231,7 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [beatIndex, replaySeed, currentBeat, beats.length, beatRunKey]);
+  }, [beatIndex, replaySeed, currentBeat, beats.length, beatRunKey, verdictSpeaker]);
 
   const handleTogglePause = () => setPaused((prev) => !prev);
   const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -237,7 +240,7 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
     if (beatIndex < beats.length - 1) {
       setBeatIndex((idx) => Math.min(idx + 1, beats.length - 1));
     } else {
-      onCompleteRef.current();
+      onCompleteRef.current(verdictSpeaker);
     }
   };
   const handleReplay = () => {
@@ -245,9 +248,10 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
     setBeatIndex(0);
     setReplaySeed((s) => s + 1);
   };
-  const handleSkipAll = () => onCompleteRef.current();
+  const handleSkipAll = () => onCompleteRef.current(verdictSpeaker);
 
   const { ui } = pack;
+  const isVerdictBeat = currentBeat.cameraEffect === 'verdict-stamp';
 
   return (
     <section
@@ -259,6 +263,12 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
       <div className="letterbox-top" aria-hidden="true" />
       <div className="letterbox-bottom" aria-hidden="true" />
 
+      <VerdictBurstCanvas
+        triggerKey={beatRunKey}
+        verdict={result.verdict}
+        active={isVerdictBeat}
+      />
+
       {paused && (
         <div id="monologue-paused-badge" className="monologue-paused-badge" role="status">
           {ui.pausedBanner}
@@ -266,6 +276,17 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
       )}
 
       <div ref={cameraRef} className="cinema-camera">
+        {currentBeat.speaker && (
+          <CastReactionCard
+            speaker={currentBeat.speaker}
+            beatKey={beatRunKey}
+            cameraEffect={currentBeat.cameraEffect}
+            verdict={result.verdict}
+            paused={paused}
+            speed={speed}
+          />
+        )}
+
         <div ref={kickerRef} className="beat-kicker">
           {currentBeat.kicker}
         </div>
@@ -300,7 +321,7 @@ export function MonologueStage({ result, pack, onComplete }: MonologueStageProps
           })}
         </div>
 
-        {currentBeat.filmCredit && (
+        {currentBeat.filmCredit && !currentBeat.speaker && (
           <div className="beat-film-credit" aria-hidden="true">
             {currentBeat.filmCredit}
           </div>

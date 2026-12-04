@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Globe, MapPin } from 'lucide-react';
 import type {
+  BeatSpeaker,
   CityProfile,
   DecisionInput,
   DecisionMode,
@@ -45,6 +46,7 @@ export function App() {
   const [lastMode, setLastMode] = useState<DecisionMode>('product');
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
   const [result, setResult] = useState<DecisionResult | null>(null);
+  const [verdictSpeaker, setVerdictSpeaker] = useState<BeatSpeaker | undefined>(undefined);
   const [monologueRunId, setMonologueRunId] = useState<number>(0);
 
   const pack = getLanguagePack(locale);
@@ -89,12 +91,14 @@ export function App() {
       cityProfile,
       input,
     });
+    setVerdictSpeaker(undefined);
     setMonologueRunId((id) => id + 1);
     setResult(computed);
     setStep('monologue');
   };
 
-  const handleMonologueComplete = useCallback(() => {
+  const handleMonologueComplete = useCallback((speaker?: BeatSpeaker) => {
+    setVerdictSpeaker(speaker);
     setStep('receipt');
   }, []);
 
@@ -186,6 +190,7 @@ export function App() {
             key="receipt"
             result={result}
             pack={pack}
+            verdictSpeaker={verdictSpeaker}
             onReplay={() => {
               setMonologueRunId((id) => id + 1);
               setStep('monologue');

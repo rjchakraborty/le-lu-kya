@@ -1438,6 +1438,313 @@ html:not([lang='en']) .btn-ghost,
 html:not([lang='en']) .cinema-ctrl-btn,
 html:not([lang='en']) .period-tab,
 html:not([lang='en']) .mini-toggle-btn,
-html:not([lang='en']) .mode-tile-label {
+html:not([lang='en']) .mode-tile-label,
+html:not([lang='en']) .cast-speaker-name,
+html:not([lang='en']) .cast-film-tag,
+html:not([lang='en']) .receipt-cast-name,
+html:not([lang='en']) .receipt-cast-film {
   letter-spacing: 0.01em;
 }
+
+/* ============================================================
+   PHASE 4: FILMY POP-ART CAST REACTION CARD & VERDICT BURST FX
+   ============================================================ */
+
+.verdict-burst-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.cast-stage-slot {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.cast-poster-card {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  animation: cast-float var(--cast-float-duration, 3.2s) ease-in-out infinite;
+}
+
+.cast-poster-card:active {
+  cursor: grabbing;
+}
+
+.cast-poster-card.is-paused {
+  animation-play-state: paused;
+}
+
+.cast-poster-card.is-shock {
+  animation: cast-shock-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1,
+    cast-float var(--cast-float-duration, 3.2s) ease-in-out 0.45s infinite;
+}
+
+.cast-poster-card.is-shock.is-paused {
+  animation-play-state: paused;
+}
+
+.cast-halftone-aura {
+  position: absolute;
+  inset: -18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--cast-accent, #f5b82e) 38%, transparent), transparent 68%),
+    radial-gradient(circle at 75% 78%, color-mix(in srgb, var(--cast-accent-2, #38bdf8) 28%, transparent), transparent 62%);
+  filter: blur(14px);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cast-tilt-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.14s ease-out;
+  will-change: transform;
+}
+
+.cast-frame {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 16px;
+  padding: 4px;
+  background: linear-gradient(
+    135deg,
+    var(--cast-accent, #f5b82e),
+    var(--cast-accent-2, #38bdf8)
+  );
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.58),
+    0 0 0 2px rgba(9, 9, 12, 0.95),
+    0 0 28px color-mix(in srgb, var(--cast-accent, #f5b82e) 35%, transparent);
+  overflow: visible;
+}
+
+.cast-poster-card.is-verdict .cast-frame {
+  width: 138px;
+  height: 138px;
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.68),
+    0 0 0 2.5px rgba(9, 9, 12, 0.95),
+    0 0 38px color-mix(in srgb, var(--cast-accent, #f5b82e) 52%, transparent);
+}
+
+.cast-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  background: #101324;
+  border: 1.5px solid rgba(9, 9, 12, 0.85);
+}
+
+.cast-poster-sheen {
+  position: absolute;
+  inset: 4px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, transparent 45%, rgba(0, 0, 0, 0.22) 100%);
+  background-size: 6px 6px, 100% 100%;
+  pointer-events: none;
+}
+
+.cast-reaction-sticker {
+  position: absolute;
+  top: -10px;
+  right: -16px;
+  background: var(--cast-accent, #f5b82e);
+  color: #0b0b0f;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 2px solid #0b0b0f;
+  transform: rotate(7deg);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.cast-nameplate {
+  margin-top: -10px;
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(14, 15, 22, 0.94);
+  border: 1px solid color-mix(in srgb, var(--cast-accent, #f5b82e) 55%, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  max-width: min(86vw, 340px);
+}
+
+.cast-speaker-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.cast-film-tag {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cast-accent, #f5b82e);
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Reality Receipt Mini Cinema Stamp */
+.receipt-cast-stamp {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 7px;
+  border-radius: 12px;
+  background: #14151f;
+  color: #f4f0e8;
+  border: 1.5px solid var(--cast-accent, #f5b82e);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  text-align: left;
+  max-width: 100%;
+}
+
+.receipt-cast-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1.5px solid var(--cast-accent, #f5b82e);
+  flex-shrink: 0;
+  background: #0d0f1a;
+}
+
+.receipt-cast-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.receipt-cast-tag {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cast-accent, #f5b82e);
+}
+
+.receipt-cast-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fffaf0;
+  line-height: 1.2;
+}
+
+.receipt-cast-film {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: rgba(244, 240, 232, 0.72);
+  line-height: 1.2;
+}
+
+@keyframes cast-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes cast-shock-shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(-1.5deg);
+  }
+  20% {
+    transform: translateX(-6px) rotate(-4.5deg);
+  }
+  40% {
+    transform: translateX(6px) rotate(2.5deg);
+  }
+  60% {
+    transform: translateX(-4px) rotate(-3deg);
+  }
+  80% {
+    transform: translateX(3px) rotate(1deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .cast-stage-slot {
+    margin-bottom: 10px;
+  }
+
+  .cast-frame {
+    width: 102px;
+    height: 102px;
+    border-radius: 14px;
+  }
+
+  .cast-poster-card.is-verdict .cast-frame {
+    width: 114px;
+    height: 114px;
+  }
+
+  .cast-reaction-sticker {
+    font-size: 0.56rem;
+    padding: 3px 6px;
+    right: -10px;
+    top: -8px;
+  }
+
+  .cast-speaker-name {
+    font-size: 0.72rem;
+  }
+
+  .cast-film-tag {
+    font-size: 0.58rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-poster-card,
+  .cast-poster-card.is-shock {
+    animation: none !important;
+  }
+
+  .cast-tilt-inner {
+    transition: none;
+  }
+}
+

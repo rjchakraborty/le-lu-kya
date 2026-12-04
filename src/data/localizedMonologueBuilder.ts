@@ -1,6 +1,7 @@
-import type { DecisionMode, DecisionResult, KineticWord, MonologueBeat } from '../types';
-import type { LanguagePack, RegionalBeatVariant, RegionalDialogueCtx } from '../i18n/types';
+import type { BeatSpeaker, DecisionMode, DecisionResult, KineticWord, MonologueBeat } from '../types';
+import type { LanguagePack, LocaleCode, RegionalBeatVariant, RegionalDialogueCtx } from '../i18n/types';
 import { formatCompactINR, formatINR } from '../utils/formatters.ts';
+import { resolveCastForSpeaker } from './castRegistry.ts';
 
 const REGIONAL_HISTORY_KEY = 'le-lu-kya:regional-history:v1';
 
@@ -61,6 +62,43 @@ function toCredit(v: RegionalBeatVariant): string {
   return `${v.film} (${v.year}) • ${v.icon}`;
 }
 
+function toSpeaker(v: RegionalBeatVariant, locale: LocaleCode): BeatSpeaker {
+  const resolved = resolveCastForSpeaker({
+    icon: v.icon,
+    film: v.film,
+    year: v.year,
+    locale,
+  });
+  return {
+    castId: resolved.cast.id,
+    imageUrl: resolved.imageUrl,
+    displayName: resolved.displayName,
+    filmLabel: resolved.filmLabel,
+    accent: resolved.cast.accent,
+    accentSecondary: resolved.cast.accentSecondary,
+    reactionTag: resolved.cast.reactionTag,
+    mood: resolved.cast.mood,
+  };
+}
+
+function toTruthMascotSpeaker(label: string, locale: LocaleCode): BeatSpeaker {
+  const resolved = resolveCastForSpeaker({
+    icon: 'Reality Check',
+    film: label,
+    locale,
+  });
+  return {
+    castId: resolved.cast.id,
+    imageUrl: resolved.imageUrl,
+    displayName: resolved.cast.canonicalName,
+    filmLabel: label,
+    accent: resolved.cast.accent,
+    accentSecondary: resolved.cast.accentSecondary,
+    reactionTag: resolved.cast.reactionTag,
+    mood: resolved.cast.mood,
+  };
+}
+
 export function buildLocalizedMonologue(
   result: DecisionResult,
   pack: LanguagePack
@@ -109,6 +147,7 @@ export function buildLocalizedMonologue(
         kicker: intro.kicker,
         words: tokenize(intro.text(ctx), intro.highlights?.(ctx)),
         filmCredit: toCredit(intro),
+        speaker: toSpeaker(intro, code),
         cameraEffect: 'slam',
         minDurationMs: 2500,
       },
@@ -117,6 +156,7 @@ export function buildLocalizedMonologue(
         kicker: reality.kicker,
         words: tokenize(reality.text(ctx), reality.highlights?.(ctx)),
         filmCredit: toCredit(reality),
+        speaker: toSpeaker(reality, code),
         cameraEffect: 'pan-up',
         minDurationMs: 2600,
       },
@@ -129,6 +169,7 @@ export function buildLocalizedMonologue(
         },
         words: tokenize(days.text(ctx), days.highlights?.(ctx)),
         filmCredit: toCredit(days),
+        speaker: toSpeaker(days, code),
         cameraEffect: prod.workDaysRequired > 12 ? 'shake' : 'zoom-in',
         minDurationMs: 2600,
       },
@@ -141,6 +182,7 @@ export function buildLocalizedMonologue(
         },
         words: tokenize(surplus.text(ctx), surplus.highlights?.(ctx)),
         filmCredit: toCredit(surplus),
+        speaker: toSpeaker(surplus, code),
         cameraEffect: result.canAfford ? 'zoom-in' : 'shake',
         minDurationMs: 2600,
       },
@@ -153,6 +195,7 @@ export function buildLocalizedMonologue(
         },
         words: tokenize(opp.text(ctx), opp.highlights?.(ctx)),
         filmCredit: toCredit(opp),
+        speaker: toSpeaker(opp, code),
         cameraEffect: 'pan-up',
         minDurationMs: 2700,
       },
@@ -165,6 +208,7 @@ export function buildLocalizedMonologue(
         },
         words: tokenize(verdict.text(ctx), verdict.highlights?.(ctx)),
         filmCredit: toCredit(verdict),
+        speaker: toSpeaker(verdict, code),
         cameraEffect: 'verdict-stamp',
         minDurationMs: 3000,
       },
@@ -183,6 +227,7 @@ export function buildLocalizedMonologue(
       kicker: hook.kicker,
       words: tokenize(hook.text(ctx), hook.highlights?.(ctx)),
       filmCredit: toCredit(hook),
+      speaker: toSpeaker(hook, code),
       cameraEffect: 'slam',
       minDurationMs: 2500,
     },
@@ -195,6 +240,7 @@ export function buildLocalizedMonologue(
       },
       words: tokenize(truth.text(ctx), truth.highlights?.(ctx)),
       filmCredit: toCredit(truth),
+      speaker: toSpeaker(truth, code),
       cameraEffect: result.headlineMetricTone === 'crimson' ? 'shake' : 'zoom-in',
       minDurationMs: 2700,
     },
@@ -208,6 +254,7 @@ export function buildLocalizedMonologue(
       words: tokenize(result.safeTargetAdvice, {
         [result.futureMetricValue]: 'box-gold',
       }),
+      speaker: toTruthMascotSpeaker(result.secondaryMetricLabel, code),
       cameraEffect: 'pan-up',
       minDurationMs: 2700,
     },
@@ -220,6 +267,7 @@ export function buildLocalizedMonologue(
       },
       words: tokenize(verdict.text(ctx), verdict.highlights?.(ctx)),
       filmCredit: toCredit(verdict),
+      speaker: toSpeaker(verdict, code),
       cameraEffect: 'verdict-stamp',
       minDurationMs: 3000,
     },

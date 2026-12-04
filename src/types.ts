@@ -166,11 +166,23 @@ export interface DialogueSelection {
   verdictId: string;
 }
 
+export interface BeatSpeaker {
+  castId: string;
+  imageUrl: string;
+  displayName: string;
+  filmLabel: string;
+  accent: string;
+  accentSecondary: string;
+  reactionTag: string;
+  mood: 'comedy' | 'mass' | 'intense' | 'villain' | 'glam' | 'classic' | 'truth';
+}
+
 export interface MonologueBeat {
   id: string;
   kicker: string;
   words: KineticWord[];
   filmCredit?: string;
+  speaker?: BeatSpeaker;
   statCallout?: {
     text: string;
     tone?: 'gold' | 'crimson' | 'emerald';

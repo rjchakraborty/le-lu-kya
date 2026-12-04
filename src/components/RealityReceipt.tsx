@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Compass, RefreshCw, RotateCcw, Share2 } from 'lucide-react';
-import type { DecisionResult } from '../types';
+import type { BeatSpeaker, DecisionResult } from '../types';
 import type { LanguagePack } from '../i18n/types';
+import { VerdictCastStamp } from './CastReactionCard';
 
 interface RealityReceiptProps {
   result: DecisionResult;
   pack: LanguagePack;
+  verdictSpeaker?: BeatSpeaker;
   onReplay: () => void;
   onCheckAnother: () => void;
   onStartOver: () => void;
@@ -15,6 +17,7 @@ interface RealityReceiptProps {
 export function RealityReceipt({
   result,
   pack,
+  verdictSpeaker,
   onReplay,
   onCheckAnother,
   onStartOver,
@@ -62,6 +65,7 @@ export function RealityReceipt({
           >
             {localizedStamp}
           </motion.div>
+          {verdictSpeaker && <VerdictCastStamp speaker={verdictSpeaker} />}
         </header>
 
         <div className="receipt-rows">

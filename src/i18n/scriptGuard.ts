@@ -22,6 +22,12 @@ export const LOCALE_SCRIPT_REGEX: Record<Exclude<LocaleCode, 'en'>, RegExp> = {
 const CONSECUTIVE_ENGLISH_PROSE_RE =
   /(?:^|[\s—–\-.,:;!?()'"/])[A-Za-z]{2,}(?:\s+[A-Za-z]{2,}){3,}(?:$|[\s—–\-.,:;!?()'"/])/;
 
+/**
+ * Detects untranslated English measurement units (e.g. "/MO", "MONTHS", "DAYS", "SURPLUS", "YRS")
+ * that must never leak into non-English Indian monologues or stat callouts.
+ */
+const ENGLISH_UNIT_LEAK_RE = /(?:\/mo\b|\bmonths?\b|\byrs?\b|\bdays?\b|\bsurplus\b)/i;
+
 export function hasNativeScript(text: string, locale: LocaleCode): boolean {
   if (locale === 'en') return /[A-Za-z]/.test(text);
   return LOCALE_SCRIPT_REGEX[locale].test(text);
@@ -32,16 +38,21 @@ export function hasEnglishProseLeak(text: string, locale: LocaleCode): boolean {
   return CONSECUTIVE_ENGLISH_PROSE_RE.test(text);
 }
 
+export function hasEnglishUnitLeak(text: string, locale: LocaleCode): boolean {
+  if (locale === 'en') return false;
+  return ENGLISH_UNIT_LEAK_RE.test(text);
+}
+
 export interface ScriptValidationIssue {
   beatId: string;
-  field: 'subtitle' | 'kicker' | 'speakerName';
+  field: 'subtitle' | 'kicker' | 'speakerName' | 'statCallout';
   value: string;
   reason: string;
 }
 
 /**
  * Validates that every generated monologue beat respects the selected Indian locale's script
- * with zero English prose leaks.
+ * with zero English prose or English unit leaks.
  */
 export function validateMonologueBeatsForLocale(
   beats: readonly MonologueBeat[],
@@ -66,6 +77,22 @@ export function validateMonologueBeatsForLocale(
         field: 'subtitle',
         value: subtitle,
         reason: `English prose leak detected in "${locale}" subtitle`,
+      });
+    }
+    if (hasEnglishUnitLeak(subtitle, locale)) {
+      issues.push({
+        beatId: beat.id,
+        field: 'subtitle',
+        value: subtitle,
+        reason: `English unit leak detected in "${locale}" subtitle`,
+      });
+    }
+    if (beat.statCallout && hasEnglishUnitLeak(beat.statCallout.text, locale)) {
+      issues.push({
+        beatId: beat.id,
+        field: 'statCallout',
+        value: beat.statCallout.text,
+        reason: `English unit leak detected in "${locale}" statCallout`,
       });
     }
     if (!hasNativeScript(beat.kicker, locale)) {

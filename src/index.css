@@ -1446,6 +1446,30 @@ html:not([lang='en']) .receipt-cast-film {
   letter-spacing: 0.01em;
 }
 
+/* Give tall Indic ascenders/matras (Bengali ী/ি, Devanagari ै/ो, Tamil ீ, Telugu ీ) room so headings never collide with .step-eyebrow or wrap-lines */
+html:not([lang='en']) .step-eyebrow {
+  margin-bottom: 1.05rem;
+  line-height: 1.45;
+}
+
+html:not([lang='en']) .hero-heading {
+  line-height: 1.26;
+  padding-top: 0.08em;
+}
+
+html:not([lang='en']) .beat-stat-callout {
+  line-height: 1.2;
+}
+
+html:not([lang='en']) .kinetic-subtitle {
+  line-height: 1.32;
+  gap: 0.24em 0.28em;
+}
+
+html:not([lang='en']) .verdict-stamp {
+  line-height: 1.28;
+}
+
 /* ============================================================
    PHASE 4: FILMY POP-ART CAST REACTION CARD & VERDICT BURST FX
    ============================================================ */

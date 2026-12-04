@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight } from 'lucide-react';
 import type { IncomePeriod, UserFinancialProfile } from '../types';
-import type { UIStrings } from '../i18n/types';
+import type { LocaleCode, UIStrings } from '../i18n/types';
+import { getFormCopy } from '../i18n/formCopy';
 import {
   formatCompactINR,
   formatIndianDigits,
@@ -13,6 +14,7 @@ import {
 
 interface LandingPageProps {
   initialProfile: UserFinancialProfile;
+  locale: LocaleCode;
   ui: UIStrings;
   onSubmit: (profile: UserFinancialProfile) => void;
 }
@@ -23,7 +25,8 @@ const PRESETS: Record<IncomePeriod, number[]> = {
   yearly: [600000, 1200000, 2400000, 4500000],
 };
 
-export function LandingPage({ initialProfile, ui, onSubmit }: LandingPageProps) {
+export function LandingPage({ initialProfile, locale, ui, onSubmit }: LandingPageProps) {
+  const formCopy = getFormCopy(locale);
   const [period, setPeriod] = useState<IncomePeriod>(initialProfile.period);
   const [rawValue, setRawValue] = useState<string>(
     initialProfile.income > 0 ? formatIndianDigits(String(initialProfile.income)) : ''
@@ -122,7 +125,7 @@ export function LandingPage({ initialProfile, ui, onSubmit }: LandingPageProps) 
       <p className="hero-subcopy">{ui.step1Subcopy}</p>
 
       <form onSubmit={handleSubmit} style={{ width: '100%' }} noValidate>
-        <div className="period-tabs" role="tablist" aria-label="Income frequency">
+        <div className="period-tabs" role="tablist" aria-label={formCopy.ariaIncomeFreq}>
           {periodOptions.map((opt) => {
             const active = period === opt.id;
             return (
@@ -165,7 +168,7 @@ export function LandingPage({ initialProfile, ui, onSubmit }: LandingPageProps) 
             }
             value={rawValue}
             onChange={handleChange}
-            aria-label={`Enter your ${period} income in INR`}
+            aria-label={formCopy.ariaIncomeInput}
           />
         </div>
 

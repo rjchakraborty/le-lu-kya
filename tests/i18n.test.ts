@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getLanguagePack, loadLanguagePack, SUPPORTED_LANGUAGES } from '../src/i18n/registry.ts';
 import {
   hasEnglishProseLeak,
+  hasEnglishUnitLeak,
   hasNativeScript,
   validateMonologueBeatsForLocale,
 } from '../src/i18n/scriptGuard.ts';
@@ -134,7 +135,7 @@ describe('Centralized 6-language registry & regional cinema packs', () => {
     }
   });
 
-  it('scriptGuard detects English monologue leaks injected into Bengali', () => {
+  it('scriptGuard detects English monologue and unit leaks injected into Bengali', () => {
     assert.equal(
       hasEnglishProseLeak(
         'YOU HAVE 433.3 MONTHS OF RUNWAY (TARGET: 24 MO). KEEP EMERGENCY CASH LIQUID.',
@@ -142,10 +143,65 @@ describe('Centralized 6-language registry & regional cinema packs', () => {
       ),
       true
     );
-    assert.equal(
-      hasNativeScript('YOU HAVE 433.3 MONTHS OF RUNWAY', 'bn'),
-      false
-    );
+    assert.equal(hasNativeScript('YOU HAVE 433.3 MONTHS OF RUNWAY', 'bn'), false);
+    assert.equal(hasEnglishUnitLeak('₹49,321/MO', 'bn'), true);
+    assert.equal(hasEnglishUnitLeak('30.4 MONTHS', 'bn'), true);
+  });
+
+  it('HARD CHECK: Step 2 forms, aria-labels, and Step 4 receipts localize cleanly across all 5 Indian languages', async () => {
+    const {
+      getFormCopy,
+      getLocalizedReceiptAdvice,
+      getLocalizedReceiptSummary,
+      localizeMetricValue,
+      localizeReceiptLabel,
+    } = await import('../src/i18n/formCopy.ts');
+
+    const indianLocales = SUPPORTED_LANGUAGES.filter((l) => l.code !== 'en');
+    for (const meta of indianLocales) {
+      const copy = getFormCopy(meta.code);
+      const mustBeNative = [
+        copy.ariaHome,
+        copy.ariaChangeLang,
+        copy.ariaIncomeFreq,
+        copy.ariaIncomeInput,
+        copy.ariaDecisionCategory,
+        copy.ariaReceiptCard,
+        copy.profileLabel,
+        copy.prodLinkLabel,
+        copy.prodFetchBtn,
+        copy.quitDurationLabel,
+        copy.monthsUnit,
+        copy.quitSideIncomeLabel,
+        copy.quitSavingsHint('₹15 L'),
+        copy.startupSeedLabel,
+        copy.castRealityTag,
+      ];
+
+      for (const s of mustBeNative) {
+        assert.ok(hasNativeScript(s, meta.code), `Form/A11y string missing ${meta.code} script: "${s}"`);
+        assert.equal(hasEnglishProseLeak(s, meta.code), false, `Form/A11y English prose leak in ${meta.code}: "${s}"`);
+      }
+
+      for (const input of SAMPLE_INPUTS) {
+        const res = evaluateDecision({ profile: PROFILE, cityProfile: CITY, input });
+        const sum = getLocalizedReceiptSummary(res, meta.code);
+        const adv = getLocalizedReceiptAdvice(res, meta.code);
+        assert.ok(hasNativeScript(sum, meta.code), `Receipt summary missing ${meta.code} script`);
+        assert.ok(hasNativeScript(adv, meta.code), `Receipt advice missing ${meta.code} script`);
+
+        for (const row of res.receiptRows) {
+          const locLabel = localizeReceiptLabel(row.label, meta.code);
+          const locVal = localizeMetricValue(row.value, meta.code);
+          assert.equal(
+            hasEnglishUnitLeak(locVal, meta.code),
+            false,
+            `Receipt value English unit leak in ${meta.code}/${input.mode}: "${locVal}"`
+          );
+          assert.ok(locLabel.length > 0);
+        }
+      }
+    }
   });
 });
 

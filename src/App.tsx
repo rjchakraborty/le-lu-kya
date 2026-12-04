@@ -17,6 +17,7 @@ import {
   getSavedLocale,
   saveLocale,
 } from './i18n/registry';
+import { getFormCopy } from './i18n/formCopy';
 import { DEFAULT_CITY_PROFILE, detectCitySilently } from './services/cityDetector';
 import { evaluateDecision } from './utils/decisionEngine';
 import { LandingPage } from './components/LandingPage';
@@ -47,9 +48,11 @@ export function App() {
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
   const [result, setResult] = useState<DecisionResult | null>(null);
   const [verdictSpeaker, setVerdictSpeaker] = useState<BeatSpeaker | undefined>(undefined);
+  const [verdictSpeakerLocale, setVerdictSpeakerLocale] = useState<LocaleCode | undefined>(undefined);
   const [monologueRunId, setMonologueRunId] = useState<number>(0);
 
   const pack = getLanguagePack(locale);
+  const formCopy = getFormCopy(locale);
 
   // Apply regional Noto Sans typography whenever locale changes
   useEffect(() => {
@@ -92,15 +95,20 @@ export function App() {
       input,
     });
     setVerdictSpeaker(undefined);
+    setVerdictSpeakerLocale(undefined);
     setMonologueRunId((id) => id + 1);
     setResult(computed);
     setStep('monologue');
   };
 
-  const handleMonologueComplete = useCallback((speaker?: BeatSpeaker) => {
-    setVerdictSpeaker(speaker);
-    setStep('receipt');
-  }, []);
+  const handleMonologueComplete = useCallback(
+    (speaker?: BeatSpeaker) => {
+      setVerdictSpeaker(speaker);
+      setVerdictSpeakerLocale(locale);
+      setStep('receipt');
+    },
+    [locale]
+  );
 
   const handleBrandClick = () => {
     setStep('landing');
@@ -117,7 +125,7 @@ export function App() {
           type="button"
           className="brand-mark"
           onClick={handleBrandClick}
-          aria-label="Go to start"
+          aria-label={formCopy.ariaHome}
         >
           <span className="brand-title">LE LU KYA?</span>
           <span className="brand-currency">{pack.ui.brandTagline}</span>
@@ -136,7 +144,7 @@ export function App() {
             type="button"
             className="icon-toggle active"
             onClick={() => setShowLangPicker(true)}
-            aria-label="Change language"
+            aria-label={formCopy.ariaChangeLang}
           >
             <Globe size={13} />
             <span>{pack.meta.shortCode}</span>
@@ -160,6 +168,7 @@ export function App() {
           <LandingPage
             key="landing"
             initialProfile={profile}
+            locale={locale}
             ui={pack.ui}
             onSubmit={handleProfileSubmit}
           />
@@ -170,6 +179,7 @@ export function App() {
             key="hub"
             profile={profile}
             initialMode={lastMode}
+            locale={locale}
             ui={pack.ui}
             onBack={() => setStep('landing')}
             onSubmit={handleDecisionSubmit}
@@ -191,6 +201,7 @@ export function App() {
             result={result}
             pack={pack}
             verdictSpeaker={verdictSpeaker}
+            verdictSpeakerLocale={verdictSpeakerLocale}
             onReplay={() => {
               setMonologueRunId((id) => id + 1);
               setStep('monologue');

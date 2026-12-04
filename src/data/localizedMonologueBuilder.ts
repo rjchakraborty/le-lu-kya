@@ -3,6 +3,7 @@ import type { LanguagePack, LocaleCode, RegionalBeatVariant, RegionalDialogueCtx
 import { formatCompactINR, formatINR } from '../utils/formatters.ts';
 import { resolveCastForSpeaker } from './castRegistry.ts';
 import { validateMonologueBeatsForLocale } from '../i18n/scriptGuard.ts';
+import { getFormCopy, localizeMetricValue } from '../i18n/formCopy.ts';
 
 const REGIONAL_HISTORY_KEY = 'le-lu-kya:regional-history:v1';
 
@@ -63,13 +64,17 @@ function toCredit(v: RegionalBeatVariant): string {
   return `${v.film} (${v.year}) • ${v.icon}`;
 }
 
-function toSpeaker(v: RegionalBeatVariant, locale: LocaleCode): BeatSpeaker {
+export function toSpeaker(v: RegionalBeatVariant, locale: LocaleCode): BeatSpeaker {
   const resolved = resolveCastForSpeaker({
     icon: v.icon,
     film: v.film,
     year: v.year,
     locale,
   });
+  const localizedTag =
+    resolved.cast.id === 'munimji'
+      ? getFormCopy(locale).castRealityTag
+      : resolved.cast.reactionTag;
   return {
     castId: resolved.cast.id,
     imageUrl: resolved.imageUrl,
@@ -77,7 +82,7 @@ function toSpeaker(v: RegionalBeatVariant, locale: LocaleCode): BeatSpeaker {
     filmLabel: resolved.filmLabel,
     accent: resolved.cast.accent,
     accentSecondary: resolved.cast.accentSecondary,
-    reactionTag: resolved.cast.reactionTag,
+    reactionTag: localizedTag,
     mood: resolved.cast.mood,
   };
 }
@@ -104,14 +109,18 @@ export function buildLocalizedMonologue(
   const verdictTone: 'emerald' | 'gold' | 'crimson' =
     result.verdict === 'easy' ? 'emerald' : result.verdict === 'stretch' ? 'gold' : 'crimson';
 
+  const localizedHeadline = localizeMetricValue(result.headlineMetricValue, code);
+  const localizedSecondary = localizeMetricValue(result.secondaryMetricValue, code);
+  const localizedFuture = localizeMetricValue(result.futureMetricValue, code);
+
   const ctx: RegionalDialogueCtx = {
     title: result.title,
     priceDisplay,
     cityLabel,
     netMonthlyDisplay: formatINR(result.netMonthly),
-    headlineValue: result.headlineMetricValue,
-    secondaryValue: result.secondaryMetricValue,
-    futureValue: result.futureMetricValue,
+    headlineValue: localizedHeadline,
+    secondaryValue: localizedSecondary,
+    futureValue: localizedFuture,
     workDays: result.productAffordability?.workDaysRequired,
     surplusPct: result.productAffordability?.surplusPercent,
     safeTargetAdvice: result.safeTargetAdvice,
@@ -233,7 +242,7 @@ export function buildLocalizedMonologue(
         id: `${mode}-truth`,
         kicker: truth.kicker,
         statCallout: {
-          text: result.headlineMetricValue,
+          text: localizedHeadline,
           tone: result.headlineMetricTone,
         },
         words: tokenize(truth.text(ctx), truth.highlights?.(ctx)),
@@ -246,7 +255,7 @@ export function buildLocalizedMonologue(
         id: `${mode}-impact`,
         kicker: impact.kicker,
         statCallout: {
-          text: result.secondaryMetricValue,
+          text: localizedSecondary,
           tone: result.secondaryMetricTone,
         },
         words: tokenize(impact.text(ctx), impact.highlights?.(ctx)),

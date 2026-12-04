@@ -17,7 +17,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { DecisionInput, DecisionMode, UserFinancialProfile } from '../types';
-import type { UIStrings } from '../i18n/types';
+import type { LocaleCode, UIStrings } from '../i18n/types';
+import { getFormCopy } from '../i18n/formCopy';
 import { parseProductLink } from '../services/priceParser';
 import {
   formatCompactINR,
@@ -31,6 +32,7 @@ import {
 interface DecisionHubPageProps {
   profile: UserFinancialProfile;
   initialMode: DecisionMode;
+  locale: LocaleCode;
   ui: UIStrings;
   onBack: () => void;
   onSubmit: (input: DecisionInput) => void;
@@ -54,10 +56,12 @@ type ParseState =
 export function DecisionHubPage({
   profile,
   initialMode,
+  locale,
   ui,
   onBack,
   onSubmit,
 }: DecisionHubPageProps) {
+  const formCopy = getFormCopy(locale);
   const [mode, setMode] = useState<DecisionMode>(initialMode);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -100,7 +104,7 @@ export function DecisionHubPage({
     setFormError(null);
     const normalized = normalizeUrl(urlInput);
     if (!normalized) {
-      setFormError('Paste a valid product URL (e.g. amazon.in/... or flipkart.com/...).');
+      setFormError(formCopy.prodUrlError);
       return;
     }
     setParseState({ status: 'loading' });
@@ -122,12 +126,12 @@ export function DecisionHubPage({
       const price = parseINRInput(productPriceRaw);
       const err = validatePrice(price);
       if (err) {
-        setFormError(err);
+        setFormError(formCopy.prodPriceError);
         return;
       }
       onSubmit({
         mode: 'product',
-        productName: productName.trim() || 'This Product',
+        productName: productName.trim() || ui.modes.product.label,
         productPrice: price,
       });
       return;
@@ -136,12 +140,12 @@ export function DecisionHubPage({
     if (mode === 'car') {
       const price = parseINRInput(carPriceRaw);
       if (price < 50000) {
-        setFormError('Enter an on-road car/bike price of at least ₹50,000.');
+        setFormError(formCopy.carPriceError);
         return;
       }
       onSubmit({
         mode: 'car',
-        carName: carName.trim() || 'Dream Car / Bike',
+        carName: carName.trim() || ui.modes.car.label,
         onRoadPrice: price,
         payCash: carCash,
       });
@@ -151,12 +155,12 @@ export function DecisionHubPage({
     if (mode === 'home') {
       const price = parseINRInput(homePriceRaw);
       if (price < 500000) {
-        setFormError('Enter a property price of at least ₹5,00,000.');
+        setFormError(formCopy.homePriceError);
         return;
       }
       onSubmit({
         mode: 'home',
-        propertyLabel: homeLabel.trim() || 'Dream Home',
+        propertyLabel: homeLabel.trim() || ui.modes.home.label,
         propertyPrice: price,
         downPaymentPercent: downPct,
       });
@@ -166,12 +170,12 @@ export function DecisionHubPage({
     if (mode === 'shaadi') {
       const budget = parseINRInput(shaadiBudgetRaw);
       if (budget < 50000) {
-        setFormError('Enter a wedding budget of at least ₹50,000.');
+        setFormError(formCopy.shaadiBudgetError);
         return;
       }
       onSubmit({
         mode: 'shaadi',
-        weddingStyle: shaadiStyle.trim() || 'Indian Shaadi',
+        weddingStyle: shaadiStyle.trim() || ui.modes.shaadi.label,
         totalBudget: budget,
         splitCost: shaadiSplit,
       });
@@ -191,12 +195,12 @@ export function DecisionHubPage({
     const seed = parseINRInput(seedRaw);
     const burn = parseINRInput(bizBurnRaw);
     if (seed < 10000 && burn < 5000) {
-      setFormError('Enter your estimated seed capital (min ₹10,000) or monthly business burn.');
+      setFormError(formCopy.startupError);
       return;
     }
     onSubmit({
       mode: 'startup',
-      ventureName: ventureName.trim() || 'My Startup',
+      ventureName: ventureName.trim() || ui.modes.startup.label,
       seedCapital: seed,
       monthlyBurn: burn,
     });
@@ -212,10 +216,13 @@ export function DecisionHubPage({
     >
       <div className="session-income-strip">
         <span>
-          PROFILE: <strong>{formatINR(profile.income)}</strong>/{profile.period.toUpperCase()}
-          {profile.savings > 0 ? ` • SAVINGS ${formatCompactINR(profile.savings)}` : ''}
-          {profile.existingMonthlyEmi > 0 ? ` • EMI ${formatCompactINR(profile.existingMonthlyEmi)}/M` : ''}
-          {profile.supportingFamily ? ' • FAMILY' : ''}
+          {formCopy.profileLabel}: <strong>{formatINR(profile.income)}</strong>/
+          {formCopy.periodShort[profile.period]}
+          {profile.savings > 0 ? ` • ${formCopy.savingsShort} ${formatCompactINR(profile.savings)}` : ''}
+          {profile.existingMonthlyEmi > 0
+            ? ` • ${formCopy.emiShort} ${formatCompactINR(profile.existingMonthlyEmi)}${formCopy.perMonthShort}`
+            : ''}
+          {profile.supportingFamily ? ` • ${formCopy.familyShort}` : ''}
         </span>
         <button
           id="edit-income-btn"
@@ -238,7 +245,7 @@ export function DecisionHubPage({
       </h1>
 
       {/* Playable 6-Tile Decision Mode Selector */}
-      <div className="mode-grid" role="tablist" aria-label="Decision category">
+      <div className="mode-grid" role="tablist" aria-label={formCopy.ariaDecisionCategory}>
         {MODE_ICONS.map(({ id, icon: Icon }) => {
           const active = mode === id;
           const tileCopy = ui.modes[id];
@@ -266,7 +273,7 @@ export function DecisionHubPage({
           <>
             <div>
               <label htmlFor="product-url-input" className="field-label">
-                E-Commerce Link (Optional — Auto-Parse Price)
+                {formCopy.prodLinkLabel}
               </label>
               <div className="url-form-row">
                 <input
@@ -287,12 +294,12 @@ export function DecisionHubPage({
                   {parseState.status === 'loading' ? (
                     <>
                       <Loader2 size={15} className="spin" />
-                      <span>Scanning</span>
+                      <span>{formCopy.prodFetchingBtn}</span>
                     </>
                   ) : (
                     <>
                       <Link2 size={15} />
-                      <span>Fetch Price</span>
+                      <span>{formCopy.prodFetchBtn}</span>
                     </>
                   )}
                 </button>
@@ -301,7 +308,7 @@ export function DecisionHubPage({
               {parseState.status === 'loading' && (
                 <div className="parse-status-banner loading">
                   <Sparkles size={15} />
-                  <span>Scanning product link for INR price...</span>
+                  <span>{formCopy.prodFetchingBtn}</span>
                 </div>
               )}
               {parseState.status === 'success' && (
@@ -320,14 +327,14 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="product-name-input" className="field-label">
-                Product Name (Optional)
+                {formCopy.prodNameLabel}
               </label>
               <input
                 id="product-name-input"
                 type="text"
                 className="text-input"
                 style={{ width: '100%' }}
-                placeholder="e.g. iPhone 16 Pro, PS5, Sony WH-1000XM5..."
+                placeholder={formCopy.prodNamePlaceholder}
                 value={productName}
                 onChange={(e) => setProductName(e.target.value)}
                 maxLength={80}
@@ -336,7 +343,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="product-price-input" className="field-label">
-                Product Price in INR *
+                {formCopy.prodPriceLabel}
               </label>
               <div className={`money-input-wrap ${formError ? 'has-error' : ''}`}>
                 <span className="currency-prefix">₹</span>
@@ -361,7 +368,7 @@ export function DecisionHubPage({
         {mode === 'car' && (
           <>
             <div className="preset-row" style={{ marginTop: 0 }}>
-              <span className="preset-label">Popular rides:</span>
+              <span className="preset-label">{ui.quickFill}</span>
               {[
                 { name: 'Royal Enfield Classic', price: 250000 },
                 { name: 'Tata Nexon', price: 1200000 },
@@ -386,34 +393,34 @@ export function DecisionHubPage({
             <div className="two-col-inputs">
               <div>
                 <label htmlFor="car-name-input" className="field-label">
-                  Car / Bike Model
+                  {formCopy.carNameLabel}
                 </label>
                 <input
                   id="car-name-input"
                   type="text"
                   className="text-input"
                   style={{ width: '100%' }}
-                  placeholder="e.g. Hyundai Creta SX"
+                  placeholder={formCopy.carNamePlaceholder}
                   value={carName}
                   onChange={(e) => setCarName(e.target.value)}
                 />
               </div>
               <div>
-                <span className="field-label">Payment Mode</span>
+                <span className="field-label">{formCopy.carPayModeLabel}</span>
                 <div className="mini-toggle-group">
                   <button
                     type="button"
                     className={`mini-toggle-btn ${!carCash ? 'active' : ''}`}
                     onClick={() => setCarCash(false)}
                   >
-                    4-Yr Loan (20% Down)
+                    {formCopy.carEmiOption}
                   </button>
                   <button
                     type="button"
                     className={`mini-toggle-btn ${carCash ? 'active' : ''}`}
                     onClick={() => setCarCash(true)}
                   >
-                    Full Cash
+                    {formCopy.carCashOption}
                   </button>
                 </div>
               </div>
@@ -421,7 +428,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="car-price-input" className="field-label">
-                On-Road Price in INR *
+                {formCopy.carPriceLabel}
               </label>
               <div className={`money-input-wrap ${formError ? 'has-error' : ''}`}>
                 <span className="currency-prefix">₹</span>
@@ -446,12 +453,12 @@ export function DecisionHubPage({
         {mode === 'home' && (
           <>
             <div className="preset-row" style={{ marginTop: 0 }}>
-              <span className="preset-label">Presets:</span>
+              <span className="preset-label">{ui.quickFill}</span>
               {[
-                { name: '1BHK Starter', price: 4500000 },
-                { name: '2BHK Metro Flat', price: 9500000 },
-                { name: '3BHK Family Home', price: 18000000 },
-                { name: 'Luxury Villa', price: 35000000 },
+                { name: '1BHK', price: 4500000 },
+                { name: '2BHK', price: 9500000 },
+                { name: '3BHK', price: 18000000 },
+                { name: 'Villa', price: 35000000 },
               ].map((p) => (
                 <button
                   key={p.name}
@@ -471,20 +478,20 @@ export function DecisionHubPage({
             <div className="two-col-inputs">
               <div>
                 <label htmlFor="home-label-input" className="field-label">
-                  Property Label
+                  {formCopy.homeNameLabel}
                 </label>
                 <input
                   id="home-label-input"
                   type="text"
                   className="text-input"
                   style={{ width: '100%' }}
-                  placeholder="e.g. 2BHK in Pune / Whitefield"
+                  placeholder={formCopy.homeNamePlaceholder}
                   value={homeLabel}
                   onChange={(e) => setHomeLabel(e.target.value)}
                 />
               </div>
               <div>
-                <span className="field-label">Down Payment %</span>
+                <span className="field-label">{formCopy.homeDownLabel}</span>
                 <div className="mini-toggle-group">
                   {[10, 20, 30].map((pct) => (
                     <button
@@ -502,7 +509,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="home-price-input" className="field-label">
-                Property Price in INR *
+                {formCopy.homePriceLabel}
               </label>
               <div className={`money-input-wrap ${formError ? 'has-error' : ''}`}>
                 <span className="currency-prefix">₹</span>
@@ -527,24 +534,23 @@ export function DecisionHubPage({
         {mode === 'shaadi' && (
           <>
             <div className="preset-row" style={{ marginTop: 0 }}>
-              <span className="preset-label">Wedding tiers:</span>
+              <span className="preset-label">{ui.quickFill}</span>
               {[
-                { name: 'Court + Party', price: 300000 },
-                { name: 'Intimate Shaadi', price: 1000000 },
-                { name: 'Big Fat Indian Shaadi', price: 2500000 },
-                { name: 'Destination Royal', price: 6000000 },
+                { name: '₹3 L', price: 300000 },
+                { name: '₹10 L', price: 1000000 },
+                { name: '₹25 L', price: 2500000 },
+                { name: '₹60 L', price: 6000000 },
               ].map((p) => (
                 <button
                   key={p.name}
                   type="button"
                   className="preset-chip"
                   onClick={() => {
-                    setShaadiStyle(p.name);
                     setShaadiBudgetRaw(formatIndianDigits(String(p.price)));
                     setFormError(null);
                   }}
                 >
-                  {p.name} ({formatCompactINR(p.price)})
+                  {p.name}
                 </button>
               ))}
             </div>
@@ -552,34 +558,34 @@ export function DecisionHubPage({
             <div className="two-col-inputs">
               <div>
                 <label htmlFor="shaadi-style-input" className="field-label">
-                  Wedding Vibe
+                  {formCopy.shaadiStyleLabel}
                 </label>
                 <input
                   id="shaadi-style-input"
                   type="text"
                   className="text-input"
                   style={{ width: '100%' }}
-                  placeholder="e.g. Udaipur Destination / Banquet"
+                  placeholder={formCopy.shaadiStylePlaceholder}
                   value={shaadiStyle}
                   onChange={(e) => setShaadiStyle(e.target.value)}
                 />
               </div>
               <div>
-                <span className="field-label">Cost Split</span>
+                <span className="field-label">{formCopy.shaadiSplitLabel}</span>
                 <div className="mini-toggle-group">
                   <button
                     type="button"
                     className={`mini-toggle-btn ${shaadiSplit ? 'active' : ''}`}
                     onClick={() => setShaadiSplit(true)}
                   >
-                    50/50 Split
+                    {formCopy.shaadiSplitOption}
                   </button>
                   <button
                     type="button"
                     className={`mini-toggle-btn ${!shaadiSplit ? 'active' : ''}`}
                     onClick={() => setShaadiSplit(false)}
                   >
-                    Paying Solo
+                    {formCopy.shaadiSoloOption}
                   </button>
                 </div>
               </div>
@@ -587,7 +593,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="shaadi-budget-input" className="field-label">
-                Total Wedding Budget in INR *
+                {formCopy.shaadiBudgetLabel}
               </label>
               <div className={`money-input-wrap ${formError ? 'has-error' : ''}`}>
                 <span className="currency-prefix">₹</span>
@@ -612,7 +618,7 @@ export function DecisionHubPage({
         {mode === 'quit-job' && (
           <>
             <div>
-              <span className="field-label">How Long Is Your Planned Break / Job Hunt?</span>
+              <span className="field-label">{formCopy.quitDurationLabel}</span>
               <div className="mini-toggle-group">
                 {[3, 6, 12, 18].map((m) => (
                   <button
@@ -622,7 +628,7 @@ export function DecisionHubPage({
                     className={`mini-toggle-btn ${breakMonths === m ? 'active' : ''}`}
                     onClick={() => setBreakMonths(m)}
                   >
-                    {m} Months
+                    {m} {formCopy.monthsUnit}
                   </button>
                 ))}
               </div>
@@ -630,7 +636,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="side-income-input" className="field-label">
-                Expected Freelance / Side Income During Break (Optional ₹/mo)
+                {formCopy.quitSideIncomeLabel}
               </label>
               <div className="money-input-wrap">
                 <span className="currency-prefix">₹</span>
@@ -647,8 +653,8 @@ export function DecisionHubPage({
               <div className="input-meta-row">
                 <span className="input-hint">
                   {profile.savings > 0
-                    ? `Using your ${formatCompactINR(profile.savings)} liquid savings to calculate true survival runway.`
-                    : 'Tip: Click "Edit" above to enter your Current Savings for an exact runway check!'}
+                    ? formCopy.quitSavingsHint(formatCompactINR(profile.savings))
+                    : formCopy.quitNoSavingsHint}
                 </span>
               </div>
             </div>
@@ -659,12 +665,12 @@ export function DecisionHubPage({
         {mode === 'startup' && (
           <>
             <div className="preset-row" style={{ marginTop: 0 }}>
-              <span className="preset-label">Founder presets:</span>
+              <span className="preset-label">{ui.quickFill}</span>
               {[
-                { name: 'Micro-SaaS / Side Hustle', seed: 100000, burn: 10000 },
-                { name: 'D2C Brand', seed: 500000, burn: 35000 },
-                { name: 'Cloud Kitchen / Cafe', seed: 1500000, burn: 80000 },
-                { name: 'Tech Startup MVP', seed: 2500000, burn: 120000 },
+                { name: 'SaaS', seed: 100000, burn: 10000 },
+                { name: 'D2C', seed: 500000, burn: 35000 },
+                { name: 'Cafe', seed: 1500000, burn: 80000 },
+                { name: 'MVP', seed: 2500000, burn: 120000 },
               ].map((p) => (
                 <button
                   key={p.name}
@@ -685,21 +691,21 @@ export function DecisionHubPage({
             <div className="two-col-inputs">
               <div>
                 <label htmlFor="venture-name-input" className="field-label">
-                  Startup / Business Idea
+                  {formCopy.startupNameLabel}
                 </label>
                 <input
                   id="venture-name-input"
                   type="text"
                   className="text-input"
                   style={{ width: '100%' }}
-                  placeholder="e.g. Specialty Coffee Brand"
+                  placeholder={formCopy.startupNamePlaceholder}
                   value={ventureName}
                   onChange={(e) => setVentureName(e.target.value)}
                 />
               </div>
               <div>
                 <label htmlFor="biz-burn-input" className="field-label">
-                  Monthly Business Burn (₹/mo)
+                  {formCopy.startupBurnLabel}
                 </label>
                 <input
                   id="biz-burn-input"
@@ -707,7 +713,7 @@ export function DecisionHubPage({
                   inputMode="numeric"
                   className="text-input"
                   style={{ width: '100%' }}
-                  placeholder="e.g. 35,000"
+                  placeholder="35,000"
                   value={bizBurnRaw}
                   onChange={(e) => setBizBurnRaw(formatIndianDigits(e.target.value))}
                 />
@@ -716,7 +722,7 @@ export function DecisionHubPage({
 
             <div>
               <label htmlFor="seed-capital-input" className="field-label">
-                Initial Seed Capital Needed in INR *
+                {formCopy.startupSeedLabel}
               </label>
               <div className={`money-input-wrap ${formError ? 'has-error' : ''}`}>
                 <span className="currency-prefix">₹</span>

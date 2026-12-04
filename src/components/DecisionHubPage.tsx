@@ -16,7 +16,8 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
-import type { DecisionInput, DecisionMode, LanguageMode, UserFinancialProfile } from '../types';
+import type { DecisionInput, DecisionMode, UserFinancialProfile } from '../types';
+import type { UIStrings } from '../i18n/types';
 import { parseProductLink } from '../services/priceParser';
 import {
   formatCompactINR,
@@ -30,23 +31,18 @@ import {
 interface DecisionHubPageProps {
   profile: UserFinancialProfile;
   initialMode: DecisionMode;
-  language: LanguageMode;
+  ui: UIStrings;
   onBack: () => void;
   onSubmit: (input: DecisionInput) => void;
 }
 
-const MODE_TILES: Array<{
-  id: DecisionMode;
-  label: string;
-  tagline: string;
-  icon: typeof ShoppingBag;
-}> = [
-  { id: 'product', label: 'Gadget / Item', tagline: 'Link or price', icon: ShoppingBag },
-  { id: 'car', label: 'Car / Bike', tagline: '20/4/10 rule', icon: Car },
-  { id: 'home', label: 'Home / Flat', tagline: '20-yr EMI test', icon: Home },
-  { id: 'shaadi', label: 'Shaadi', tagline: 'Debt-free check', icon: Heart },
-  { id: 'quit-job', label: 'Quit Job', tagline: 'Runway check', icon: Briefcase },
-  { id: 'startup', label: 'Startup', tagline: 'Burn & runway', icon: Rocket },
+const MODE_ICONS: Array<{ id: DecisionMode; icon: typeof ShoppingBag }> = [
+  { id: 'product', icon: ShoppingBag },
+  { id: 'car', icon: Car },
+  { id: 'home', icon: Home },
+  { id: 'shaadi', icon: Heart },
+  { id: 'quit-job', icon: Briefcase },
+  { id: 'startup', icon: Rocket },
 ];
 
 type ParseState =
@@ -58,7 +54,7 @@ type ParseState =
 export function DecisionHubPage({
   profile,
   initialMode,
-  language,
+  ui,
   onBack,
   onSubmit,
 }: DecisionHubPageProps) {
@@ -229,42 +225,36 @@ export function DecisionHubPage({
           onClick={onBack}
         >
           <ArrowLeft size={13} />
-          <span>Edit</span>
+          <span>{ui.editBtn}</span>
         </button>
       </div>
 
-      <div className="step-eyebrow">STEP 02 OF 02 // PICK YOUR LIFE DECISION</div>
+      <div className="step-eyebrow">{ui.step2Eyebrow}</div>
 
       <h1 className="hero-heading">
-        {language === 'hinglish' ? (
-          <>
-            KYA <span className="accent">DECIDE</span> KARNA HAI?
-          </>
-        ) : (
-          <>
-            WHAT ARE YOU <span className="accent">DECIDING</span>?
-          </>
-        )}
+        {ui.step2HeadingPrefix}
+        <span className="accent">{ui.step2HeadingAccent}</span>
+        {ui.step2HeadingSuffix}
       </h1>
 
       {/* Playable 6-Tile Decision Mode Selector */}
       <div className="mode-grid" role="tablist" aria-label="Decision category">
-        {MODE_TILES.map((tile) => {
-          const Icon = tile.icon;
-          const active = mode === tile.id;
+        {MODE_ICONS.map(({ id, icon: Icon }) => {
+          const active = mode === id;
+          const tileCopy = ui.modes[id];
           return (
             <button
-              key={tile.id}
-              id={`mode-tile-${tile.id}`}
+              key={id}
+              id={`mode-tile-${id}`}
               type="button"
               role="tab"
               aria-selected={active}
               className={`mode-tile ${active ? 'active' : ''}`}
-              onClick={() => handleModeSwitch(tile.id)}
+              onClick={() => handleModeSwitch(id)}
             >
               <Icon size={18} className="mode-tile-icon" />
-              <span className="mode-tile-label">{tile.label}</span>
-              <span className="mode-tile-tag">{tile.tagline}</span>
+              <span className="mode-tile-label">{tileCopy.label}</span>
+              <span className="mode-tile-tag">{tileCopy.tagline}</span>
             </button>
           );
         })}
@@ -757,12 +747,12 @@ export function DecisionHubPage({
         <div className="action-bar" style={{ marginTop: '0.75rem' }}>
           <button type="button" className="btn-ghost" onClick={onBack}>
             <ArrowLeft size={16} />
-            <span>Back</span>
+            <span>{ui.backBtn}</span>
           </button>
 
           <button id="check-affordability-btn" type="submit" className="btn-primary">
             <Flame size={21} />
-            <span>{language === 'hinglish' ? 'AUKAAT CHECK KARO' : 'RUN REALITY CHECK'}</span>
+            <span>{ui.runCheckCta}</span>
           </button>
         </div>
       </form>

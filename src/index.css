@@ -14,8 +14,8 @@
   --accent-amber: #e69138;
   --border-subtle: rgba(244, 241, 234, 0.1);
   --border-strong: rgba(244, 241, 234, 0.22);
-  --font-display: 'Oswald', Impact, sans-serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-display-active, 'Oswald', Impact, sans-serif);
+  --font-sans: var(--font-sans-active, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif);
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
@@ -1287,4 +1287,157 @@ body,
   .two-col-inputs {
     grid-template-columns: 1fr;
   }
+}
+
+/* =========================================================
+   PHASE 3: FIRST-TIME LANGUAGE CHOOSER MODAL
+   ========================================================= */
+.lang-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(11, 11, 12, 0.96);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.lang-picker-inner {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.lang-picker-close {
+  position: absolute;
+  top: -0.5rem;
+  right: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lang-picker-close:hover {
+  color: var(--ink-primary);
+  border-color: var(--accent-gold);
+}
+
+.lang-picker-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.16em;
+  color: var(--accent-gold);
+  margin-bottom: 0.75rem;
+}
+
+.lang-picker-heading {
+  font-family: 'Oswald', Impact, sans-serif;
+  font-size: clamp(2.2rem, 6vw, 3.8rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--ink-primary);
+  margin-bottom: 0.65rem;
+}
+
+.lang-picker-sub {
+  font-size: 0.96rem;
+  color: var(--ink-secondary);
+  max-width: 520px;
+  margin-bottom: 1.85rem;
+  line-height: 1.5;
+}
+
+.lang-tile-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.lang-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.25rem 1rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lang-tile:hover {
+  background: var(--bg-elevated);
+  border-color: var(--accent-gold);
+  transform: translateY(-2px);
+}
+
+.lang-tile.active {
+  background: var(--accent-gold-dim);
+  border-color: var(--accent-gold);
+}
+
+.lang-tile-native {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-primary);
+}
+
+.lang-tile-meta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.lang-tile:hover .lang-tile-meta,
+.lang-tile.active .lang-tile-meta {
+  color: var(--accent-gold);
+}
+
+@media (max-width: 600px) {
+  .lang-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Preserve crisp Indic script ligatures (Tamil, Telugu, Bengali, Devanagari) without broken letter-spacing */
+html:not([lang='en']) .step-eyebrow,
+html:not([lang='en']) .beat-kicker,
+html:not([lang='en']) .beat-film-credit,
+html:not([lang='en']) .field-label,
+html:not([lang='en']) .receipt-sub,
+html:not([lang='en']) .hero-heading,
+html:not([lang='en']) .kinetic-subtitle,
+html:not([lang='en']) .verdict-stamp,
+html:not([lang='en']) .btn-primary,
+html:not([lang='en']) .btn-ghost,
+html:not([lang='en']) .cinema-ctrl-btn,
+html:not([lang='en']) .period-tab,
+html:not([lang='en']) .mini-toggle-btn,
+html:not([lang='en']) .mode-tile-label {
+  letter-spacing: 0.01em;
 }

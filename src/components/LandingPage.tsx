@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight } from 'lucide-react';
-import type { IncomePeriod, LanguageMode, UserFinancialProfile } from '../types';
+import type { IncomePeriod, UserFinancialProfile } from '../types';
+import type { UIStrings } from '../i18n/types';
 import {
   formatCompactINR,
   formatIndianDigits,
@@ -12,15 +13,9 @@ import {
 
 interface LandingPageProps {
   initialProfile: UserFinancialProfile;
-  language: LanguageMode;
+  ui: UIStrings;
   onSubmit: (profile: UserFinancialProfile) => void;
 }
-
-const PERIOD_OPTIONS: Array<{ id: IncomePeriod; label: string }> = [
-  { id: 'daily', label: 'Daily' },
-  { id: 'monthly', label: 'Monthly' },
-  { id: 'yearly', label: 'Yearly' },
-];
 
 const PRESETS: Record<IncomePeriod, number[]> = {
   daily: [1000, 2500, 5000, 10000],
@@ -28,7 +23,7 @@ const PRESETS: Record<IncomePeriod, number[]> = {
   yearly: [600000, 1200000, 2400000, 4500000],
 };
 
-export function LandingPage({ initialProfile, language, onSubmit }: LandingPageProps) {
+export function LandingPage({ initialProfile, ui, onSubmit }: LandingPageProps) {
   const [period, setPeriod] = useState<IncomePeriod>(initialProfile.period);
   const [rawValue, setRawValue] = useState<string>(
     initialProfile.income > 0 ? formatIndianDigits(String(initialProfile.income)) : ''
@@ -52,6 +47,12 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
   }, []);
 
   const numericValue = parseINRInput(rawValue);
+
+  const periodOptions: Array<{ id: IncomePeriod; label: string }> = [
+    { id: 'daily', label: ui.periodDaily },
+    { id: 'monthly', label: ui.periodMonthly },
+    { id: 'yearly', label: ui.periodYearly },
+  ];
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = formatIndianDigits(e.target.value);
@@ -89,17 +90,17 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
 
   const equivalentHint = (() => {
     if (numericValue <= 0) {
-      return 'Session currency locked to Indian Rupees (INR ₹).';
+      return 'INR (₹)';
     }
     if (period === 'daily') {
-      return `≈ ${formatINR(numericValue * 26)} / month (26 working days) • ${formatCompactINR(
+      return `≈ ${formatINR(numericValue * 26)} / mo • ${formatCompactINR(
         numericValue * 26 * 12
       )} / yr`;
     }
     if (period === 'monthly') {
-      return `≈ ${formatCompactINR(numericValue * 12)} / year gross`;
+      return `≈ ${formatCompactINR(numericValue * 12)} / yr`;
     }
-    return `≈ ${formatINR(numericValue / 12)} / month gross`;
+    return `≈ ${formatINR(numericValue / 12)} / mo`;
   })();
 
   return (
@@ -110,29 +111,19 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
       exit={{ opacity: 0, y: -24 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="step-eyebrow">STEP 01 OF 02 // FINANCIAL REALITY</div>
+      <div className="step-eyebrow">{ui.step1Eyebrow}</div>
 
       <h1 className="hero-heading">
-        {language === 'hinglish' ? (
-          <>
-            KITNA <span className="accent">KAMATE</span> HO?
-          </>
-        ) : (
-          <>
-            HOW MUCH DO YOU <span className="accent">EARN</span>?
-          </>
-        )}
+        {ui.step1HeadingPrefix}
+        <span className="accent">{ui.step1HeadingAccent}</span>
+        {ui.step1HeadingSuffix}
       </h1>
 
-      <p className="hero-subcopy">
-        {language === 'hinglish'
-          ? 'Pehle sach batao. Gadget, Car, Ghar, Shaadi, Job Chhodna ya Startup — hum aankhon se patti hata ke asli hisaab dikhayenge.'
-          : 'Start with your real numbers in INR. Gadget, car, home, wedding, quitting your job, or a startup — we pull the blindfold off and show the raw Indian math.'}
-      </p>
+      <p className="hero-subcopy">{ui.step1Subcopy}</p>
 
       <form onSubmit={handleSubmit} style={{ width: '100%' }} noValidate>
         <div className="period-tabs" role="tablist" aria-label="Income frequency">
-          {PERIOD_OPTIONS.map((opt) => {
+          {periodOptions.map((opt) => {
             const active = period === opt.id;
             return (
               <button
@@ -190,7 +181,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
         </div>
 
         <div className="preset-row">
-          <span className="preset-label">Quick fill:</span>
+          <span className="preset-label">{ui.quickFill}</span>
           {PRESETS[period].map((amt) => (
             <button
               key={amt}
@@ -203,11 +194,10 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
           ))}
         </div>
 
-        {/* Integrated Financial Context Fields (always visible, optional to fill) */}
         <div className="profile-context-row">
           <div className="profile-context-field">
             <label htmlFor="savings-amount-input" className="field-label">
-              Current Savings (₹) <span className="label-opt">Optional</span>
+              {ui.savingsLabel} <span className="label-opt">{ui.optionalTag}</span>
             </label>
             <div className="sub-money-wrap">
               <span className="sub-rupee" aria-hidden="true">
@@ -227,7 +217,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
 
           <div className="profile-context-field">
             <label htmlFor="emi-amount-input" className="field-label">
-              Monthly EMIs (₹) <span className="label-opt">Optional</span>
+              {ui.emiLabel} <span className="label-opt">{ui.optionalTag}</span>
             </label>
             <div className="sub-money-wrap">
               <span className="sub-rupee" aria-hidden="true">
@@ -246,7 +236,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
           </div>
 
           <div className="profile-context-field">
-            <span className="field-label">Responsibility</span>
+            <span className="field-label">{ui.responsibilityLabel}</span>
             <div className="mini-toggle-group">
               <button
                 id="family-solo-btn"
@@ -254,7 +244,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
                 className={`mini-toggle-btn ${!supportingFamily ? 'active' : ''}`}
                 onClick={() => setSupportingFamily(false)}
               >
-                Solo
+                {ui.soloLabel}
               </button>
               <button
                 id="family-dependents-btn"
@@ -262,7 +252,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
                 className={`mini-toggle-btn ${supportingFamily ? 'active' : ''}`}
                 onClick={() => setSupportingFamily(true)}
               >
-                Family
+                {ui.familyLabel}
               </button>
             </div>
           </div>
@@ -270,7 +260,7 @@ export function LandingPage({ initialProfile, language, onSubmit }: LandingPageP
 
         <div className="action-bar">
           <button id="income-submit-btn" type="submit" className="btn-primary">
-            <span>{language === 'hinglish' ? 'DECISION CHUNO' : 'CHOOSE DECISION'}</span>
+            <span>{ui.step1Cta}</span>
             <ArrowRight size={22} />
           </button>
         </div>

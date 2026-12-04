@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { FastForward, Gauge, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
-import type { DecisionResult, DialogueSelection, LanguageMode } from '../types';
-import { buildDecisionMonologue } from '../data/lifeMonologueBuilder';
+import type { DecisionResult } from '../types';
+import type { LanguagePack } from '../i18n/types';
+import { buildLocalizedMonologue } from '../data/localizedMonologueBuilder';
 import {
   clampMonologueSpeed,
   computeBeatTiming,
@@ -16,27 +17,21 @@ import {
 
 interface MonologueStageProps {
   result: DecisionResult;
-  language: LanguageMode;
-  selection?: DialogueSelection;
+  pack: LanguagePack;
   onComplete: () => void;
 }
 
-export function MonologueStage({
-  result,
-  language,
-  selection,
-  onComplete,
-}: MonologueStageProps) {
-  const beats = useMemo(
-    () => buildDecisionMonologue(result, language, selection),
-    [result, language, selection]
-  );
-  const [beatIndex, setBeatIndex] = useState(0);
+export function MonologueStage({ result, pack, onComplete }: MonologueStageProps) {
   const [replaySeed, setReplaySeed] = useState(0);
+  const beats = useMemo(() => {
+    void replaySeed;
+    return buildLocalizedMonologue(result, pack);
+  }, [result, pack, replaySeed]);
+  const [beatIndex, setBeatIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<number>(() => loadSavedSpeed());
 
-  const beatRunKey = `${beatIndex}-${replaySeed}-${language}`;
+  const beatRunKey = `${beatIndex}-${replaySeed}-${pack.meta.code}`;
   const [readerState, setReaderState] = useState<{
     key: string;
     activeWord: number;
@@ -82,7 +77,6 @@ export function MonologueStage({
     }
   }, [speed]);
 
-  // Spacebar shortcut to pause/resume comfortably while reading
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -102,7 +96,6 @@ export function MonologueStage({
     ((beatIndex + beatProgress) / Math.max(1, beats.length)) * 100
   );
 
-  // GSAP Paisa Decode–style kinetic typography & smooth camera motion per beat
   useLayoutEffect(() => {
     const camera = cameraRef.current;
     const kicker = kickerRef.current;
@@ -121,8 +114,8 @@ export function MonologueStage({
       if (kicker) {
         tl.fromTo(
           kicker,
-          { opacity: 0, y: -12, letterSpacing: '0.32em' },
-          { opacity: 1, y: 0, letterSpacing: '0.24em', duration: 0.35, ease: 'power3.out' },
+          { opacity: 0, y: -12 },
+          { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' },
           0
         );
       }
@@ -130,7 +123,7 @@ export function MonologueStage({
       if (stat) {
         tl.fromTo(
           stat,
-          { opacity: 0, scale: 1.45, y: -16 },
+          { opacity: 0, scale: 1.4, y: -16 },
           { opacity: 1, scale: 1, y: 0, duration: 0.42, ease: 'expo.out' },
           0.06
         );
@@ -169,7 +162,7 @@ export function MonologueStage({
       } else if (currentBeat.cameraEffect === 'verdict-stamp') {
         tl.fromTo(
           camera,
-          { scale: 1.28, rotation: -1.2 },
+          { scale: 1.24, rotation: -1.2 },
           { scale: 1, rotation: 0, duration: 0.46, ease: 'expo.out' },
           0
         );
@@ -187,12 +180,10 @@ export function MonologueStage({
     };
   }, [beatIndex, replaySeed, currentBeat]);
 
-  // Smooth RAF-driven subtitle reader with true pause/resume and live speed scaling
   useEffect(() => {
     const wordCount = Math.max(1, currentBeat.words.length);
     const baseTiming = computeBeatTiming(wordCount, currentBeat.minDurationMs, 1.0);
 
-    // Track normalized "1x-equivalent" elapsed milliseconds so changing speed mid-beat is seamless
     let virtualElapsedMs = 0;
     let lastFrameTime = performance.now();
     let rafId = 0;
@@ -239,14 +230,9 @@ export function MonologueStage({
     };
   }, [beatIndex, replaySeed, currentBeat, beats.length, beatRunKey]);
 
-  const handleTogglePause = () => {
-    setPaused((prev) => !prev);
-  };
-
-  const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTogglePause = () => setPaused((prev) => !prev);
+  const handleSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setSpeed(clampMonologueSpeed(Number(e.target.value)));
-  };
-
   const handleNextBeat = () => {
     if (beatIndex < beats.length - 1) {
       setBeatIndex((idx) => Math.min(idx + 1, beats.length - 1));
@@ -254,16 +240,14 @@ export function MonologueStage({
       onCompleteRef.current();
     }
   };
-
   const handleReplay = () => {
     setPaused(false);
     setBeatIndex(0);
     setReplaySeed((s) => s + 1);
   };
+  const handleSkipAll = () => onCompleteRef.current();
 
-  const handleSkipAll = () => {
-    onCompleteRef.current();
-  };
+  const { ui } = pack;
 
   return (
     <section
@@ -277,7 +261,7 @@ export function MonologueStage({
 
       {paused && (
         <div id="monologue-paused-badge" className="monologue-paused-badge" role="status">
-          PAUSED &bull; TAKE YOUR TIME READING
+          {ui.pausedBanner}
         </div>
       )}
 
@@ -304,7 +288,7 @@ export function MonologueStage({
                   ? 'word-active'
                   : 'word-upcoming';
             return (
-              <span key={`${currentBeat.id}-${language}-${i}`}>
+              <span key={`${currentBeat.id}-${pack.meta.code}-${i}`}>
                 <span
                   className={`kinetic-word ${w.highlight ? `hl-${w.highlight}` : ''} ${readerClass}`}
                 >
@@ -334,7 +318,7 @@ export function MonologueStage({
         <div className="cinema-speed-row">
           <label htmlFor="monologue-speed-slider" className="speed-label">
             <Gauge size={13} />
-            <span>Speed</span>
+            <span>{ui.speedLabel}</span>
           </label>
           <input
             id="monologue-speed-slider"
@@ -362,7 +346,7 @@ export function MonologueStage({
             aria-pressed={paused}
           >
             {paused ? <Play size={13} /> : <Pause size={13} />}
-            <span>{paused ? 'Resume' : 'Pause'}</span>
+            <span>{paused ? ui.resumeBtn : ui.pauseBtn}</span>
           </button>
           <button
             id="monologue-replay-btn"
@@ -371,7 +355,7 @@ export function MonologueStage({
             onClick={handleReplay}
           >
             <RotateCcw size={13} />
-            <span>Replay</span>
+            <span>{ui.replayBtn}</span>
           </button>
           <button
             id="monologue-next-btn"
@@ -380,7 +364,7 @@ export function MonologueStage({
             onClick={handleNextBeat}
           >
             <SkipForward size={13} />
-            <span>Next Line</span>
+            <span>{ui.nextLineBtn}</span>
           </button>
           <button
             id="monologue-skip-btn"
@@ -389,7 +373,7 @@ export function MonologueStage({
             onClick={handleSkipAll}
           >
             <FastForward size={13} />
-            <span>Receipt</span>
+            <span>{ui.receiptBtn}</span>
           </button>
         </div>
       </div>

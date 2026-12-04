@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { MapPin } from 'lucide-react';
+import { Globe, MapPin } from 'lucide-react';
 import type {
   CityProfile,
   DecisionInput,
   DecisionMode,
   DecisionResult,
-  DialogueSelection,
-  LanguageMode,
   UserFinancialProfile,
 } from './types';
+import type { LocaleCode } from './i18n/types';
+import {
+  applyLocaleTypography,
+  getLanguageMeta,
+  getLanguagePack,
+  getSavedLocale,
+  saveLocale,
+} from './i18n/registry';
 import { DEFAULT_CITY_PROFILE, detectCitySilently } from './services/cityDetector';
 import { evaluateDecision } from './utils/decisionEngine';
-import { pickNextDialogueSelection } from './data/monologueBuilder';
 import { LandingPage } from './components/LandingPage';
 import { DecisionHubPage } from './components/DecisionHubPage';
 import { MonologueStage } from './components/MonologueStage';
 import { RealityReceipt } from './components/RealityReceipt';
+import { LanguagePickerModal } from './components/LanguagePickerModal';
 
 type AppStep = 'landing' | 'hub' | 'monologue' | 'receipt';
 
@@ -29,16 +35,24 @@ const INITIAL_PROFILE: UserFinancialProfile = {
 };
 
 export function App() {
+  const savedLocale = getSavedLocale();
+  const [locale, setLocale] = useState<LocaleCode>(savedLocale ?? 'en');
+  const [showLangPicker, setShowLangPicker] = useState<boolean>(savedLocale === null);
+  const [hasChosenOnce, setHasChosenOnce] = useState<boolean>(savedLocale !== null);
+
   const [step, setStep] = useState<AppStep>('landing');
   const [profile, setProfile] = useState<UserFinancialProfile>(INITIAL_PROFILE);
   const [lastMode, setLastMode] = useState<DecisionMode>('product');
-  const [language, setLanguage] = useState<LanguageMode>('hinglish');
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
   const [result, setResult] = useState<DecisionResult | null>(null);
-  const [dialogueSelection, setDialogueSelection] = useState<DialogueSelection | undefined>(
-    undefined
-  );
   const [monologueRunId, setMonologueRunId] = useState<number>(0);
+
+  const pack = getLanguagePack(locale);
+
+  // Apply regional Noto Sans typography whenever locale changes
+  useEffect(() => {
+    applyLocaleTypography(getLanguageMeta(locale));
+  }, [locale]);
 
   // Silently detect user's Indian city in the background via IP geolocation (zero popups)
   useEffect(() => {
@@ -56,8 +70,11 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [step]);
 
-  const handleToggleLanguage = () => {
-    setLanguage((prev) => (prev === 'hinglish' ? 'english' : 'hinglish'));
+  const handleSelectLocale = (next: LocaleCode) => {
+    setLocale(next);
+    saveLocale(next);
+    setHasChosenOnce(true);
+    setShowLangPicker(false);
   };
 
   const handleProfileSubmit = (nextProfile: UserFinancialProfile) => {
@@ -72,11 +89,6 @@ export function App() {
       cityProfile,
       input,
     });
-    if (computed.productAffordability) {
-      setDialogueSelection(pickNextDialogueSelection(computed.productAffordability));
-    } else {
-      setDialogueSelection(undefined);
-    }
     setMonologueRunId((id) => id + 1);
     setResult(computed);
     setStep('monologue');
@@ -104,7 +116,7 @@ export function App() {
           aria-label="Go to start"
         >
           <span className="brand-title">LE LU KYA?</span>
-          <span className="brand-currency">INR ₹</span>
+          <span className="brand-currency">{pack.ui.brandTagline}</span>
         </button>
 
         <div className="top-controls">
@@ -119,20 +131,32 @@ export function App() {
             id="language-toggle-btn"
             type="button"
             className="icon-toggle active"
-            onClick={handleToggleLanguage}
-            aria-label="Switch monologue language"
+            onClick={() => setShowLangPicker(true)}
+            aria-label="Change language"
           >
-            {language === 'hinglish' ? 'HINGLISH' : 'ENGLISH'}
+            <Globe size={13} />
+            <span>{pack.meta.shortCode}</span>
           </button>
         </div>
       </header>
+
+      <AnimatePresence>
+        {showLangPicker && (
+          <LanguagePickerModal
+            currentLocale={locale}
+            dismissible={hasChosenOnce}
+            onSelect={handleSelectLocale}
+            onClose={() => setShowLangPicker(false)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence mode="wait">
         {step === 'landing' && (
           <LandingPage
             key="landing"
             initialProfile={profile}
-            language={language}
+            ui={pack.ui}
             onSubmit={handleProfileSubmit}
           />
         )}
@@ -142,7 +166,7 @@ export function App() {
             key="hub"
             profile={profile}
             initialMode={lastMode}
-            language={language}
+            ui={pack.ui}
             onBack={() => setStep('landing')}
             onSubmit={handleDecisionSubmit}
           />
@@ -152,8 +176,7 @@ export function App() {
           <MonologueStage
             key={`monologue-${monologueRunId}`}
             result={result}
-            language={language}
-            selection={dialogueSelection}
+            pack={pack}
             onComplete={handleMonologueComplete}
           />
         )}
@@ -162,10 +185,8 @@ export function App() {
           <RealityReceipt
             key="receipt"
             result={result}
+            pack={pack}
             onReplay={() => {
-              if (result.productAffordability) {
-                setDialogueSelection(pickNextDialogueSelection(result.productAffordability));
-              }
               setMonologueRunId((id) => id + 1);
               setStep('monologue');
             }}

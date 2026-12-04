@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Compass, RefreshCw, RotateCcw, Share2 } from 'lucide-react';
 import type { DecisionResult } from '../types';
+import type { LanguagePack } from '../i18n/types';
 
 interface RealityReceiptProps {
   result: DecisionResult;
+  pack: LanguagePack;
   onReplay: () => void;
   onCheckAnother: () => void;
   onStartOver: () => void;
@@ -12,11 +14,14 @@ interface RealityReceiptProps {
 
 export function RealityReceipt({
   result,
+  pack,
   onReplay,
   onCheckAnother,
   onStartOver,
 }: RealityReceiptProps) {
   const [copied, setCopied] = useState(false);
+  const { ui } = pack;
+  const localizedStamp = pack.verdictStamps[result.verdict] || result.verdictStamp;
 
   const handleCopyShare = async () => {
     try {
@@ -24,7 +29,6 @@ export function RealityReceipt({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Fallback for older browsers / restricted clipboard
       const ta = document.createElement('textarea');
       ta.value = result.shareText;
       document.body.appendChild(ta);
@@ -47,18 +51,16 @@ export function RealityReceipt({
       <article className="receipt-card" aria-label="Affordability Reality Receipt">
         <header className="receipt-header">
           <div className="receipt-brand">
-            LE LU KYA? // {result.modeLabel.toUpperCase()}
+            LE LU KYA? // {ui.modes[result.mode].label}
           </div>
-          <div className="receipt-sub">
-            CURRENCY: INR (₹) &bull; INDIA REALITY CHECK
-          </div>
+          <div className="receipt-sub">{ui.receiptSubtitle}</div>
           <motion.div
             className={`verdict-stamp ${result.verdict}`}
             initial={{ scale: 1.8, opacity: 0, rotate: -10 }}
             animate={{ scale: 1, opacity: 1, rotate: -2.5 }}
             transition={{ delay: 0.2, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
-            {result.verdictStamp}
+            {localizedStamp}
           </motion.div>
         </header>
 
@@ -75,11 +77,11 @@ export function RealityReceipt({
         </div>
 
         <div className="receipt-highlight-box">
-          <strong>THE VERDICT:</strong> {result.verdictSummary}
+          <strong>{ui.verdictLabel}</strong> {result.verdictSummary}
         </div>
 
         <div id="receipt-safe-target" className="receipt-target-box">
-          <strong>SAFE TARGET / WHEN CAN I?</strong>
+          <strong>{ui.safeTargetLabel}</strong>
           <div>{result.safeTargetAdvice}</div>
         </div>
       </article>
@@ -87,7 +89,7 @@ export function RealityReceipt({
       <div className="receipt-actions">
         <button id="receipt-replay-btn" type="button" className="btn-primary" onClick={onReplay}>
           <RotateCcw size={18} />
-          <span>Replay Drama</span>
+          <span>{ui.replayDramaBtn}</span>
         </button>
 
         <button
@@ -97,7 +99,7 @@ export function RealityReceipt({
           onClick={handleCopyShare}
         >
           {copied ? <Check size={16} /> : <Share2 size={16} />}
-          <span>{copied ? 'Roast Copied!' : 'Copy Roast'}</span>
+          <span>{copied ? ui.roastCopiedBtn : ui.copyRoastBtn}</span>
         </button>
 
         <button
@@ -107,7 +109,7 @@ export function RealityReceipt({
           onClick={onCheckAnother}
         >
           <Compass size={16} />
-          <span>Try Another Decision</span>
+          <span>{ui.tryAnotherBtn}</span>
         </button>
 
         <button
@@ -117,7 +119,7 @@ export function RealityReceipt({
           onClick={onStartOver}
         >
           <RefreshCw size={15} />
-          <span>Edit Profile</span>
+          <span>{ui.editProfileBtn}</span>
         </button>
       </div>
     </motion.main>

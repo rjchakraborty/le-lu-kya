@@ -65,11 +65,6 @@ function sanitizeProductForSpeech(raw: string, maxLen = 26): string {
   return out || cleaned.slice(0, maxLen).trim();
 }
 
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
-}
-
 function getSurplusSlot(result: AffordabilityResult): BeatSlotKey {
   return result.canAfford ? 'surplus:affordable' : 'surplus:unaffordable';
 }
@@ -202,20 +197,16 @@ export function buildFilmyMonologue(
       id: 'intro',
       kicker: introLoc.kicker,
       words: tokenize(introLoc.displayText, introLoc.highlights),
-      spokenText: introLoc.spokenText,
       filmCredit: formatFilmCredit(introTpl),
       cameraEffect: 'slam',
-      sfx: introTpl.sfx ?? 'boom',
       minDurationMs: introTpl.minDurationMs ?? 2400,
     },
     {
       id: 'city-inflation',
       kicker: cityLoc.kicker,
       words: tokenize(cityLoc.displayText, cityLoc.highlights),
-      spokenText: cityLoc.spokenText,
       filmCredit: formatFilmCredit(cityTpl),
       cameraEffect: 'pan-up',
-      sfx: cityTpl.sfx ?? 'whoosh',
       minDurationMs: cityTpl.minDurationMs ?? 2600,
     },
     {
@@ -226,10 +217,8 @@ export function buildFilmyMonologue(
         tone: days > 12 ? 'crimson' : days > 4 ? 'gold' : 'emerald',
       },
       words: tokenize(daysLoc.displayText, daysLoc.highlights),
-      spokenText: daysLoc.spokenText,
       filmCredit: formatFilmCredit(daysTpl),
       cameraEffect: days > 12 ? 'shake' : 'zoom-in',
-      sfx: daysTpl.sfx ?? (days > 12 ? 'boom' : 'whoosh'),
       minDurationMs: daysTpl.minDurationMs ?? 2600,
     },
     {
@@ -240,10 +229,8 @@ export function buildFilmyMonologue(
         tone: isAffordable ? 'emerald' : 'crimson',
       },
       words: tokenize(surplusLoc.displayText, surplusLoc.highlights),
-      spokenText: surplusLoc.spokenText,
       filmCredit: formatFilmCredit(surplusTpl),
       cameraEffect: isAffordable ? 'zoom-in' : 'shake',
-      sfx: surplusTpl.sfx ?? (isAffordable ? 'cash' : 'boom'),
       minDurationMs: surplusTpl.minDurationMs ?? 2600,
     },
     {
@@ -254,10 +241,8 @@ export function buildFilmyMonologue(
         tone: 'gold',
       },
       words: tokenize(opportunityLoc.displayText, opportunityLoc.highlights),
-      spokenText: opportunityLoc.spokenText,
       filmCredit: formatFilmCredit(opportunityTpl),
       cameraEffect: 'pan-up',
-      sfx: opportunityTpl.sfx ?? 'whoosh',
       minDurationMs: opportunityTpl.minDurationMs ?? 2700,
     },
     {
@@ -268,11 +253,8 @@ export function buildFilmyMonologue(
         tone: verdictTone,
       },
       words: tokenize(verdictLoc.displayText, verdictLoc.highlights),
-      spokenText: verdictLoc.spokenText,
-      spokenPrefixWords: verdictLoc.spokenPrefix ? countWords(verdictLoc.spokenPrefix) : undefined,
       filmCredit: formatFilmCredit(verdictTpl),
       cameraEffect: 'verdict-stamp',
-      sfx: verdictTpl.sfx ?? (result.verdict === 'easy' ? 'cash' : 'stamp'),
       minDurationMs: verdictTpl.minDurationMs ?? defaultVerdictDuration,
     },
   ];

@@ -77,11 +77,6 @@ function makeSeededRng(seed = 42): () => number {
   };
 }
 
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
-}
-
 function makeSelectionForSlot(slot: BeatSlotKey, id: string): DialogueSelection {
   return {
     introId: slot === 'intro' ? id : BOLLYWOOD_DIALOGUES.intro[0].id,
@@ -149,9 +144,7 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)
     assert.ok(allFilms.size >= 20, `Expected >= 20 distinct films, got ${allFilms.size}`);
   });
 
-  it('enforces all 7 TTS, phonetic, metric, and word-sync invariants across all 60 templates x 2 languages', () => {
-    const validSfx = new Set(['boom', 'whoosh', 'riser', 'cash', 'siren', 'stamp']);
-
+  it('enforces display, metric, pacing, and film-credit invariants across all 60 templates x 2 languages', () => {
     for (const slot of ALL_BEAT_SLOTS) {
       const pool = BOLLYWOOD_DIALOGUES[slot];
       const sampleResult = resultForSlot(slot);
@@ -167,7 +160,6 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)
           // Metadata & pacing
           assert.ok(beat.kicker.trim().length > 0, `Empty kicker on ${label}`);
           assert.equal(beat.filmCredit, `${tpl.film} (${tpl.year})`, `Missing filmCredit on ${label}`);
-          assert.ok(validSfx.has(beat.sfx), `Invalid sfx "${beat.sfx}" on ${label}`);
           assert.ok(
             beat.minDurationMs >= 2200 && beat.minDurationMs <= 3200,
             `minDurationMs out of range on ${label}: ${beat.minDurationMs}`
@@ -182,103 +174,20 @@ describe('BOLLYWOOD_DIALOGUES catalog integrity (all 60 templates x 2 languages)
             assert.ok(w.text.trim().length > 0, `Empty word token on ${label}`);
           }
 
-          // Zero forbidden symbols in spokenText
-          for (const forbidden of ['₹', '%', '...', '|', '—', '/']) {
-            assert.ok(
-              !beat.spokenText.includes(forbidden),
-              `Forbidden symbol "${forbidden}" in spokenText on ${label}: "${beat.spokenText}"`
-            );
-          }
-
-          // Zero unpronounceable 'chus ' or unspaced SIP / EMI
-          assert.ok(
-            !beat.spokenText.toLowerCase().includes('chus '),
-            `Found unphonetic "chus " on ${label}: "${beat.spokenText}"`
-          );
-          assert.ok(
-            !/\bSIP\b/.test(beat.spokenText),
-            `Unspaced "SIP" in spokenText on ${label}: "${beat.spokenText}"`
-          );
-          assert.ok(
-            !/\bEMI\b/.test(beat.spokenText),
-            `Unspaced "EMI" in spokenText on ${label}: "${beat.spokenText}"`
-          );
-
-          // Natural sentence case in spokenText (no multi-letter ALL-CAPS template words)
-          const templateSpoken = beat.spokenText.replace(sampleResult.productName, '');
-          const spokenWords = templateSpoken.trim().split(/\s+/).filter(Boolean);
-          for (const sw of spokenWords) {
-            const lettersOnly = sw.replace(/[^A-Za-z]/g, '');
-            if (lettersOnly.length >= 2) {
-              assert.notEqual(
-                lettersOnly,
-                lettersOnly.toUpperCase(),
-                `ALL-CAPS word "${sw}" in spokenText on ${label}: "${beat.spokenText}"`
-              );
-            }
-          }
-
-          // spokenPrefixWords & body word-count alignment
-          const totalSpokenWords = countWords(beat.spokenText);
-          if (slot.startsWith('verdict:')) {
-            assert.ok(
-              typeof beat.spokenPrefixWords === 'number' && beat.spokenPrefixWords >= 2,
-              `Expected spokenPrefixWords >= 2 on ${label}, got ${beat.spokenPrefixWords}`
-            );
-            assert.ok(
-              totalSpokenWords > beat.spokenPrefixWords,
-              `Expected spokenText words (${totalSpokenWords}) > spokenPrefixWords (${beat.spokenPrefixWords}) on ${label}`
-            );
-
-            const bodySpokenWords = totalSpokenWords - beat.spokenPrefixWords;
-            const emiCount = beat.words.filter((w) => w.text.replace(/[^A-Z]/g, '') === 'EMI').length;
-            const expectedBodyWords = beat.words.length + emiCount * 2;
-            assert.equal(
-              bodySpokenWords,
-              expectedBodyWords,
-              `Body word-count mismatch on ${label}: spokenBody=${bodySpokenWords}, expected=${expectedBodyWords} | display="${beat.words.map((w) => w.text).join(' ')}" | spoken="${beat.spokenText}"`
-            );
-          } else {
-            assert.ok(
-              beat.spokenPrefixWords === undefined || beat.spokenPrefixWords === 0,
-              `Beats 1-5 must not set spokenPrefixWords on ${label}`
-            );
-            // Spoken expansions (INR -> 2-4 words, % -> +1 word, SIP -> +2 words)
-            assert.ok(
-              totalSpokenWords >= beat.words.length && totalSpokenWords <= beat.words.length + 6,
-              `Spoken word count drifted from display on ${label}: spoken=${totalSpokenWords}, display=${beat.words.length}`
-            );
-          }
-
           // Dynamic metric interpolation checks per slot
           const displayJoined = beat.words.map((w) => w.text).join(' ');
           if (slot === 'intro') {
             assert.ok(displayJoined.includes('₹29,990'), `Missing priceDisplay on ${label}`);
-            assert.ok(
-              beat.spokenText.includes('29.9 thousand rupees') || beat.spokenText.includes('30 thousand rupees'),
-              `Missing priceSpoken on ${label}: "${beat.spokenText}"`
-            );
-            assert.ok(
-              beat.spokenText.includes('Sony WH-1000XM5 Headphones'),
-              `Missing spokenProduct on ${label}: "${beat.spokenText}"`
-            );
           } else if (slot === 'city-inflation') {
             assert.ok(displayJoined.includes('MUMBAI'), `Missing cityLabel in display on ${label}`);
-            assert.ok(beat.spokenText.includes('Mumbai'), `Missing cityLabel in spoken on ${label}`);
             assert.ok(displayJoined.includes('5.5%'), `Missing 5.5% in display on ${label}`);
-            assert.ok(beat.spokenText.includes('5.5 percent'), `Missing 5.5 percent in spoken on ${label}`);
           } else if (slot === 'work-days') {
             assert.ok(displayJoined.includes(String(sampleResult.workDaysRequired)), `Missing days in display on ${label}`);
-            assert.ok(beat.spokenText.includes(String(sampleResult.workDaysRequired)), `Missing days in spoken on ${label}`);
           } else if (slot === 'surplus:affordable' || slot === 'surplus:unaffordable') {
             assert.ok(displayJoined.includes(`${sampleResult.surplusPercent}%`), `Missing surplusPct% in display on ${label}`);
-            assert.ok(beat.spokenText.includes(`${sampleResult.surplusPercent} percent`), `Missing surplusPct percent in spoken on ${label}`);
           } else if (slot === 'opportunity') {
             assert.ok(displayJoined.includes('12%'), `Missing 12% in display on ${label}`);
-            assert.ok(beat.spokenText.includes('12 percent'), `Missing 12 percent in spoken on ${label}`);
             assert.ok(displayJoined.includes('5'), `Missing 5 years in display on ${label}`);
-            assert.ok(beat.spokenText.includes('5'), `Missing 5 years in spoken on ${label}`);
-            assert.ok(beat.spokenText.includes('thousand rupees'), `Missing sipSpoken on ${label}: "${beat.spokenText}"`);
           }
         }
       }
@@ -604,9 +513,9 @@ describe('language-switch stability, pure buildFilmyMonologue & input edge-case 
         `Beat ${i} filmCredit must stay identical across Hinglish and English`
       );
       assert.notEqual(
-        hinglishBeats[i].spokenText,
-        englishBeats[i].spokenText,
-        `Beat ${i} should translate spokenText between Hinglish and English`
+        hinglishBeats[i].words.map((w) => w.text).join(' '),
+        englishBeats[i].words.map((w) => w.text).join(' '),
+        `Beat ${i} should translate display text between Hinglish and English`
       );
     }
   });
@@ -627,7 +536,7 @@ describe('language-switch stability, pure buildFilmyMonologue & input edge-case 
     }
   });
 
-  it('uses grammatically singular "1 working day" in all Beat 3 English templates with 1:1 display/spoken parity', () => {
+  it('uses grammatically singular "1 working day" in all Beat 3 English templates', () => {
     const result = makeSampleResult({ workDaysRequired: 1, workHoursRequired: 8 });
     for (const tpl of BOLLYWOOD_DIALOGUES['work-days']) {
       const sel = makeSelectionForSlot('work-days', tpl.id);
@@ -635,21 +544,12 @@ describe('language-switch stability, pure buildFilmyMonologue & input edge-case 
       const displayJoined = beat.words.map((w) => w.text).join(' ');
 
       assert.ok(
-        !/working days\b/i.test(beat.spokenText),
-        `Found plural "working days" in spokenText on ${tpl.id}: "${beat.spokenText}"`
-      );
-      assert.ok(
         !/working days\b/i.test(displayJoined),
         `Found plural "working days" in displayText on ${tpl.id}: "${displayJoined}"`
       );
       assert.ok(
-        /\bworking day\b/i.test(beat.spokenText) && beat.spokenText.includes('1'),
-        `Expected singular "working day" with 1 in spokenText on ${tpl.id}: "${beat.spokenText}"`
-      );
-      assert.equal(
-        countWords(beat.spokenText),
-        beat.words.length,
-        `Word-count mismatch on ${tpl.id} (days=1): display="${displayJoined}" | spoken="${beat.spokenText}"`
+        /\bworking day\b/i.test(displayJoined) && displayJoined.includes('1'),
+        `Expected singular "working day" with 1 in displayText on ${tpl.id}: "${displayJoined}"`
       );
     }
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { MapPin, Volume2, VolumeX } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import type {
   AffordabilityResult,
   CityProfile,
@@ -11,7 +11,6 @@ import type {
 import { DEFAULT_CITY_PROFILE, detectCitySilently } from './services/cityDetector';
 import { calculateAffordability } from './utils/affordability';
 import { pickNextDialogueSelection } from './data/monologueBuilder';
-import { filmyAudio } from './services/filmyAudio';
 import { LandingPage } from './components/LandingPage';
 import { PurchasePage } from './components/PurchasePage';
 import { MonologueStage } from './components/MonologueStage';
@@ -24,7 +23,6 @@ export function App() {
   const [income, setIncome] = useState<number>(0);
   const [period, setPeriod] = useState<IncomePeriod>('monthly');
   const [language, setLanguage] = useState<LanguageMode>('hinglish');
-  const [muted, setMuted] = useState<boolean>(false);
   const [cityProfile, setCityProfile] = useState<CityProfile>(DEFAULT_CITY_PROFILE);
   const [result, setResult] = useState<AffordabilityResult | null>(null);
   const [dialogueSelection, setDialogueSelection] = useState<DialogueSelection | undefined>(
@@ -48,29 +46,17 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [step]);
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    if (!next) {
-      filmyAudio.unlock();
-    }
-    setMuted(next);
-    filmyAudio.setMuted(next);
-  };
-
   const handleToggleLanguage = () => {
-    filmyAudio.unlock();
     setLanguage((prev) => (prev === 'hinglish' ? 'english' : 'hinglish'));
   };
 
   const handleIncomeSubmit = (nextIncome: number, nextPeriod: IncomePeriod) => {
-    filmyAudio.unlock();
     setIncome(nextIncome);
     setPeriod(nextPeriod);
     setStep('purchase');
   };
 
   const handlePurchaseSubmit = (productName: string, productPrice: number) => {
-    filmyAudio.unlock();
     const computed = calculateAffordability({
       incomeInput: income,
       incomePeriod: period,
@@ -89,7 +75,6 @@ export function App() {
   }, []);
 
   const handleBrandClick = () => {
-    filmyAudio.stopSpeech();
     setStep('landing');
   };
 
@@ -127,17 +112,6 @@ export function App() {
           >
             {language === 'hinglish' ? 'HINGLISH' : 'ENGLISH'}
           </button>
-
-          <button
-            id="audio-toggle-btn"
-            type="button"
-            className={`icon-toggle ${!muted ? 'active' : ''}`}
-            onClick={handleToggleMute}
-            aria-label={muted ? 'Unmute filmy voice and SFX' : 'Mute filmy voice and SFX'}
-          >
-            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-            <span>{muted ? 'MUTED' : 'SOUND'}</span>
-          </button>
         </div>
       </header>
 
@@ -168,7 +142,6 @@ export function App() {
             key={`monologue-${monologueRunId}`}
             result={result}
             language={language}
-            muted={muted}
             selection={dialogueSelection}
             onComplete={handleMonologueComplete}
           />
@@ -179,7 +152,6 @@ export function App() {
             key="receipt"
             result={result}
             onReplay={() => {
-              filmyAudio.unlock();
               setDialogueSelection(pickNextDialogueSelection(result));
               setMonologueRunId((id) => id + 1);
               setStep('monologue');

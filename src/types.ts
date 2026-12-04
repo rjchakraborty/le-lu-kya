@@ -57,10 +57,6 @@ export interface KineticWord {
 
 export type CameraEffect = 'zoom-in' | 'slam' | 'shake' | 'pan-up' | 'verdict-stamp';
 
-export type SfxType = 'boom' | 'whoosh' | 'riser' | 'cash' | 'siren' | 'stamp';
-
-export type AudioStatus = 'idle' | 'speaking' | 'blocked' | 'unavailable' | 'muted';
-
 export type BeatSlotKey =
   | 'intro'
   | 'city-inflation'
@@ -86,14 +82,11 @@ export interface MonologueBeat {
   id: string;
   kicker: string;
   words: KineticWord[];
-  spokenText: string;
-  spokenPrefixWords?: number;
   filmCredit?: string;
   statCallout?: {
     text: string;
     tone?: 'gold' | 'crimson' | 'emerald';
   };
   cameraEffect: CameraEffect;
-  sfx: SfxType;
   minDurationMs: number;
 }

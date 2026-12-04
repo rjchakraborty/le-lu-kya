@@ -1,19 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { FastForward, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
-import type {
-  AffordabilityResult,
-  AudioStatus,
-  DialogueSelection,
-  LanguageMode,
-} from '../types';
+import { FastForward, RotateCcw, SkipForward } from 'lucide-react';
+import type { AffordabilityResult, DialogueSelection, LanguageMode } from '../types';
 import { buildFilmyMonologue } from '../data/monologueBuilder';
-import { filmyAudio } from '../services/filmyAudio';
 
 interface MonologueStageProps {
   result: AffordabilityResult;
   language: LanguageMode;
-  muted: boolean;
   selection?: DialogueSelection;
   onComplete: () => void;
 }
@@ -21,7 +14,6 @@ interface MonologueStageProps {
 export function MonologueStage({
   result,
   language,
-  muted,
   selection,
   onComplete,
 }: MonologueStageProps) {
@@ -31,38 +23,26 @@ export function MonologueStage({
   );
   const [beatIndex, setBeatIndex] = useState(0);
   const [replaySeed, setReplaySeed] = useState(0);
-  const [audioStatus, setAudioStatus] = useState<AudioStatus>(() => filmyAudio.getAudioStatus());
 
-  const beatRunKey = `${beatIndex}-${replaySeed}-${language}-${muted ? 'm' : 'u'}`;
-  const [spokenState, setSpokenState] = useState<{ key: string; index: number }>({
+  const beatRunKey = `${beatIndex}-${replaySeed}-${language}`;
+  const [revealState, setRevealState] = useState<{ key: string; index: number }>({
     key: beatRunKey,
     index: 0,
   });
-  const spokenWordIndex = spokenState.key === beatRunKey ? spokenState.index : 0;
+  const activeWordIndex = revealState.key === beatRunKey ? revealState.index : 0;
 
   const cameraRef = useRef<HTMLDivElement | null>(null);
   const kickerRef = useRef<HTMLDivElement | null>(null);
   const statRef = useRef<HTMLDivElement | null>(null);
   const subtitleRef = useRef<HTMLDivElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const onCompleteRef = useRef(onComplete);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
-  useEffect(() => {
-    return filmyAudio.onStatusChange(setAudioStatus);
-  }, []);
-
   const currentBeat = beats[beatIndex] ?? beats[0];
   const progressPercent = ((beatIndex + 1) / beats.length) * 100;
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
 
   // GSAP Paisa Decode–style kinetic typography & smooth camera motion per beat
   useLayoutEffect(() => {
@@ -141,55 +121,37 @@ export function MonologueStage({
     return () => ctx.revert();
   }, [beatIndex, replaySeed, currentBeat]);
 
-  // Real-time text-matched voice playback & word-synced progress
+  // Pure visual kinetic word-by-word pacing & automatic beat progression (zero audio)
   useEffect(() => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const wordCount = Math.max(1, currentBeat.words.length);
+    const totalReadingMs = Math.max(currentBeat.minDurationMs, wordCount * 175 + 650);
+    const stepMs = Math.max(115, Math.floor((totalReadingMs - 650) / wordCount));
 
-    let completeTimer: number | null = null;
+    let wordCursor = 0;
+    const intervalId = window.setInterval(() => {
+      wordCursor += 1;
+      if (wordCursor < wordCount) {
+        setRevealState({ key: beatRunKey, index: wordCursor });
+      } else {
+        window.clearInterval(intervalId);
+      }
+    }, stepMs);
 
-    // Defer start by 1 tick so React 19 StrictMode dev double-mount cancels cleanly without double SFX
-    const startTimer = window.setTimeout(() => {
-      if (controller.signal.aborted) return;
-
-      filmyAudio.playSfx(currentBeat.sfx);
-
-      filmyAudio
-        .speakBeat(
-          currentBeat.spokenText,
-          currentBeat.words,
-          currentBeat.minDurationMs,
-          controller.signal,
-          (idx) => setSpokenState({ key: beatRunKey, index: idx }),
-          currentBeat.spokenPrefixWords ?? 0
-        )
-        .then(() => {
-          if (controller.signal.aborted) return;
-          if (beatIndex < beats.length - 1) {
-            setBeatIndex((idx) => idx + 1);
-          } else {
-            completeTimer = window.setTimeout(() => {
-              if (!controller.signal.aborted) {
-                onCompleteRef.current();
-              }
-            }, 450);
-          }
-        });
-    }, 0);
+    const advanceTimer = window.setTimeout(() => {
+      if (beatIndex < beats.length - 1) {
+        setBeatIndex((idx) => idx + 1);
+      } else {
+        onCompleteRef.current();
+      }
+    }, totalReadingMs + 350);
 
     return () => {
-      window.clearTimeout(startTimer);
-      if (completeTimer !== null) {
-        window.clearTimeout(completeTimer);
-      }
-      controller.abort();
+      window.clearInterval(intervalId);
+      window.clearTimeout(advanceTimer);
     };
-  }, [beatIndex, replaySeed, currentBeat, beats.length, muted, beatRunKey]);
+  }, [beatIndex, replaySeed, currentBeat, beats.length, beatRunKey]);
 
   const handleNextBeat = () => {
-    filmyAudio.unlock();
-    abortRef.current?.abort();
     if (beatIndex < beats.length - 1) {
       setBeatIndex((idx) => Math.min(idx + 1, beats.length - 1));
     } else {
@@ -198,20 +160,11 @@ export function MonologueStage({
   };
 
   const handleReplay = () => {
-    filmyAudio.unlock();
-    abortRef.current?.abort();
     setBeatIndex(0);
     setReplaySeed((s) => s + 1);
   };
 
-  const handleEnableVoice = () => {
-    abortRef.current?.abort();
-    filmyAudio.unlock();
-    setReplaySeed((s) => s + 1);
-  };
-
   const handleSkipAll = () => {
-    abortRef.current?.abort();
     onCompleteRef.current();
   };
 
@@ -241,12 +194,12 @@ export function MonologueStage({
 
         <div ref={subtitleRef} className="kinetic-subtitle">
           {currentBeat.words.map((w, i) => {
-            const isSpoken = i <= spokenWordIndex;
+            const isRevealed = i <= activeWordIndex;
             return (
               <span key={`${currentBeat.id}-${language}-${i}`}>
                 <span
                   className={`kinetic-word ${w.highlight ? `hl-${w.highlight}` : ''} ${
-                    isSpoken ? 'word-spoken' : 'word-upcoming'
+                    isRevealed ? 'word-spoken' : 'word-upcoming'
                   }`}
                 >
                   {w.text}
@@ -265,24 +218,6 @@ export function MonologueStage({
       </div>
 
       <div className="cinema-controls">
-        {!muted && audioStatus === 'blocked' && (
-          <button
-            id="monologue-enable-voice-btn"
-            type="button"
-            className="cinema-audio-recovery-btn"
-            onClick={handleEnableVoice}
-          >
-            <Volume2 size={14} />
-            <span>Tap to Enable Voice</span>
-          </button>
-        )}
-
-        {!muted && audioStatus === 'unavailable' && (
-          <div id="monologue-audio-status" className="cinema-audio-status-badge" role="status">
-            Browser voice unavailable &bull; Visual + SFX mode
-          </div>
-        )}
-
         <div className="cinema-progress-track" aria-hidden="true">
           <div className="cinema-progress-fill" style={{ width: `${progressPercent}%` }} />
         </div>

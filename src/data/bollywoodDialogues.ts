@@ -1,4 +1,4 @@
-import type { BeatSlotKey, KineticWord, SfxType } from '../types';
+import type { BeatSlotKey, KineticWord } from '../types';
 
 export interface DialogueContext {
   priceDisplay: string;
@@ -16,9 +16,7 @@ export interface DialogueContext {
 
 export interface LocalizedDialogue {
   kicker: string;
-  /** Spoken stamp/prefix for Beat 6 only (counted for spokenPrefixWords) */
   spokenPrefix?: string;
-  /** Stat callout text override for Beat 6 */
   statText?: string;
   displayText: string;
   spokenText: string;
@@ -33,7 +31,6 @@ export interface BollywoodDialogueTemplate {
   hinglish: (ctx: DialogueContext) => LocalizedDialogue;
   english: (ctx: DialogueContext) => LocalizedDialogue;
   minDurationMs?: number;
-  sfx?: SfxType;
 }
 
 export const ALL_BEAT_SLOTS: readonly BeatSlotKey[] = [
@@ -1073,7 +1070,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'DDLJ',
       year: 1995,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Haan bhai, le le!';
         return {
@@ -1103,7 +1099,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Dil Bole Hadippa!',
       year: 2009,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Full greenlight hai!';
         return {
@@ -1133,7 +1128,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Chak De! India',
       year: 2007,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Chak de bhai!';
         return {
@@ -1163,7 +1157,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Munna Bhai M.B.B.S.',
       year: 2003,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Ekdum jhakaas!';
         return {
@@ -1193,7 +1186,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Dil Chahta Hai',
       year: 2001,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Goa plan safe!';
         return {
@@ -1223,7 +1215,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Mr. India',
       year: 1987,
       minDurationMs: 2800,
-      sfx: 'cash',
       hinglish: () => {
         const spokenPrefix = 'Mogambo khush hua!';
         return {
@@ -1259,7 +1250,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Hera Pheri',
       year: 2000,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Soch le ek baar!';
         return {
@@ -1289,7 +1279,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: '3 Idiots',
       year: 2009,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Thoda ruk ja!';
         return {
@@ -1319,7 +1308,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Dil Chahta Hai',
       year: 2001,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = '48 ghante ruk!';
         return {
@@ -1349,7 +1337,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Om Shanti Om',
       year: 2007,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Interval twist hai!';
         return {
@@ -1379,7 +1366,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Andaz Apna Apna',
       year: 1994,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Budget hila hua!';
         return {
@@ -1409,7 +1395,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Jab We Met',
       year: 2007,
       minDurationMs: 2900,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Train nahi chhooti!';
         return {
@@ -1445,7 +1430,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Gangs of Wasseypur',
       year: 2012,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Mat kar lala!';
         return {
@@ -1475,7 +1459,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Don',
       year: 1978,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Abhi ruk ja!';
         return {
@@ -1505,7 +1488,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Sholay',
       year: 1975,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Haath peeche kar!';
         return {
@@ -1535,7 +1517,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Damini',
       year: 1993,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Bhaag ja bhai!';
         return {
@@ -1565,7 +1546,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Pushpa',
       year: 2021,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Danger zone hai!';
         return {
@@ -1595,7 +1575,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'KGF: Chapter 2',
       year: 2022,
       minDurationMs: 3000,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Cart khali kar!';
         return {
@@ -1631,7 +1610,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Raazi',
       year: 2018,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Aukaat ke bahar!';
         return {
@@ -1661,7 +1639,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Deewaar',
       year: 1975,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Hard pass hai!';
         return {
@@ -1691,7 +1668,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Hera Pheri',
       year: 2000,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Wishlist kar le!';
         return {
@@ -1721,7 +1697,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Gangs of Wasseypur',
       year: 2012,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Bankruptcy trailer!';
         return {
@@ -1751,7 +1726,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Kabhi Khushi Kabhie Gham',
       year: 2001,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Bilkul mat le!';
         return {
@@ -1781,7 +1755,6 @@ export const BOLLYWOOD_DIALOGUES: Record<BeatSlotKey, readonly BollywoodDialogue
       film: 'Andaz Apna Apna',
       year: 1994,
       minDurationMs: 3100,
-      sfx: 'stamp',
       hinglish: () => {
         const spokenPrefix = 'Passbook behosh!';
         return {

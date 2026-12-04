@@ -1085,75 +1085,88 @@ body,
 }
 
 /* =========================================================
-   PHASE 2: OPTIONAL PROFILE DRAWER, 6-MODE HUB & SAFE TARGET
+   PHASE 2: INTEGRATED PROFILE CONTEXT, 6-MODE HUB & SAFE TARGET
    ========================================================= */
-.optional-drawer {
+.profile-context-row {
   width: 100%;
-  margin-top: 1.35rem;
-}
-
-.optional-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px dashed var(--border-strong);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  padding: 0.55rem 0.9rem;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.optional-toggle-btn:hover {
-  color: var(--accent-gold);
-  border-color: var(--accent-gold);
-}
-
-.optional-fields-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
-  margin-top: 0.9rem;
-  padding: 1rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  overflow: hidden;
+  gap: 1.5rem;
+  margin-top: 1.85rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.optional-field {
+.profile-context-field {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
 }
 
-.optional-field .text-input {
+.label-opt {
+  color: var(--ink-muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  margin-left: 0.3rem;
+}
+
+.sub-money-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border-bottom: 1.5px solid var(--border-strong);
+  padding-bottom: 0.42rem;
+  transition: border-color 0.2s ease;
+}
+
+.sub-money-wrap:focus-within {
+  border-bottom-color: var(--accent-gold);
+}
+
+.sub-rupee {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  line-height: 1;
+  user-select: none;
+}
+
+.sub-money-input {
   width: 100%;
-  padding: 0.72rem 0.85rem;
-  font-size: 0.85rem;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+  line-height: 1;
+  caret-color: var(--accent-gold);
+}
+
+.sub-money-input::placeholder {
+  color: rgba(244, 241, 234, 0.2);
 }
 
 .mini-toggle-group {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.45rem;
 }
 
 .mini-toggle-btn {
   flex: 1;
-  min-width: 78px;
-  background: var(--bg-elevated);
+  min-width: 72px;
+  white-space: nowrap;
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: var(--ink-secondary);
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  padding: 0.72rem 0.65rem;
+  padding: 0.62rem 0.75rem;
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -1261,8 +1274,9 @@ body,
   .mode-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .optional-fields-grid {
+  .profile-context-row {
     grid-template-columns: 1fr;
+    gap: 1.15rem;
   }
 }
 

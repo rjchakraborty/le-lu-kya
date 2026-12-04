@@ -2,6 +2,7 @@ import type { BeatSpeaker, DecisionMode, DecisionResult, KineticWord, MonologueB
 import type { LanguagePack, LocaleCode, RegionalBeatVariant, RegionalDialogueCtx } from '../i18n/types';
 import { formatCompactINR, formatINR } from '../utils/formatters.ts';
 import { resolveCastForSpeaker } from './castRegistry.ts';
+import { validateMonologueBeatsForLocale } from '../i18n/scriptGuard.ts';
 
 const REGIONAL_HISTORY_KEY = 'le-lu-kya:regional-history:v1';
 
@@ -81,22 +82,12 @@ function toSpeaker(v: RegionalBeatVariant, locale: LocaleCode): BeatSpeaker {
   };
 }
 
-function toTruthMascotSpeaker(label: string, locale: LocaleCode): BeatSpeaker {
-  const resolved = resolveCastForSpeaker({
-    icon: 'Reality Check',
-    film: label,
-    locale,
-  });
-  return {
-    castId: resolved.cast.id,
-    imageUrl: resolved.imageUrl,
-    displayName: resolved.cast.canonicalName,
-    filmLabel: label,
-    accent: resolved.cast.accent,
-    accentSecondary: resolved.cast.accentSecondary,
-    reactionTag: resolved.cast.reactionTag,
-    mood: resolved.cast.mood,
-  };
+function finalizeBeats(beats: MonologueBeat[], locale: LocaleCode): MonologueBeat[] {
+  const issues = validateMonologueBeatsForLocale(beats, locale);
+  if (issues.length > 0 && typeof console !== 'undefined') {
+    console.warn(`[i18n-script-guard] Script mismatch in "${locale}":`, issues);
+  }
+  return beats;
 }
 
 export function buildLocalizedMonologue(
@@ -141,66 +132,131 @@ export function buildLocalizedMonologue(
     const opp = pickRegionalVariant(`${code}:opp`, pack.productOpportunity);
     const verdict = pickRegionalVariant(`${code}:v:${result.verdict}`, pack.verdicts[result.verdict]);
 
-    return [
+    return finalizeBeats(
+      [
+        {
+          id: 'intro',
+          kicker: intro.kicker,
+          words: tokenize(intro.text(ctx), intro.highlights?.(ctx)),
+          filmCredit: toCredit(intro),
+          speaker: toSpeaker(intro, code),
+          cameraEffect: 'slam',
+          minDurationMs: 2500,
+        },
+        {
+          id: 'reality',
+          kicker: reality.kicker,
+          words: tokenize(reality.text(ctx), reality.highlights?.(ctx)),
+          filmCredit: toCredit(reality),
+          speaker: toSpeaker(reality, code),
+          cameraEffect: 'pan-up',
+          minDurationMs: 2600,
+        },
+        {
+          id: 'work-days',
+          kicker: days.kicker,
+          statCallout: {
+            text: `${prod.workDaysRequired} ${
+              prod.workDaysRequired === 1 ? pack.ui.statDaySingular : pack.ui.statDayPlural
+            }`,
+            tone: prod.workDaysRequired > 12 ? 'crimson' : prod.workDaysRequired > 4 ? 'gold' : 'emerald',
+          },
+          words: tokenize(days.text(ctx), days.highlights?.(ctx)),
+          filmCredit: toCredit(days),
+          speaker: toSpeaker(days, code),
+          cameraEffect: prod.workDaysRequired > 12 ? 'shake' : 'zoom-in',
+          minDurationMs: 2600,
+        },
+        {
+          id: 'surplus',
+          kicker: surplus.kicker,
+          statCallout: {
+            text: `${prod.surplusPercent}% ${pack.ui.statSurplusLabel}`,
+            tone: result.canAfford ? 'emerald' : 'crimson',
+          },
+          words: tokenize(surplus.text(ctx), surplus.highlights?.(ctx)),
+          filmCredit: toCredit(surplus),
+          speaker: toSpeaker(surplus, code),
+          cameraEffect: result.canAfford ? 'zoom-in' : 'shake',
+          minDurationMs: 2600,
+        },
+        {
+          id: 'opportunity',
+          kicker: opp.kicker,
+          statCallout: {
+            text: `${result.futureMetricValue} (${pack.ui.statFiveYrsLabel})`,
+            tone: 'gold',
+          },
+          words: tokenize(opp.text(ctx), opp.highlights?.(ctx)),
+          filmCredit: toCredit(opp),
+          speaker: toSpeaker(opp, code),
+          cameraEffect: 'pan-up',
+          minDurationMs: 2700,
+        },
+        {
+          id: 'verdict',
+          kicker: verdict.kicker,
+          statCallout: {
+            text: verdictStamp,
+            tone: verdictTone,
+          },
+          words: tokenize(verdict.text(ctx), verdict.highlights?.(ctx)),
+          filmCredit: toCredit(verdict),
+          speaker: toSpeaker(verdict, code),
+          cameraEffect: 'verdict-stamp',
+          minDurationMs: 3000,
+        },
+      ],
+      code
+    );
+  }
+
+  // 5 Life-Decision Modes (Car, Home, Shaadi, Quit Job, Startup)
+  const mode = result.mode as Exclude<DecisionMode, 'product'>;
+  const hook = pickRegionalVariant(`${code}:hook:${mode}`, pack.lifeHooks[mode]);
+  const truth = pickRegionalVariant(`${code}:truth:${mode}`, pack.lifeTruths[mode]);
+  const impact = pickRegionalVariant(`${code}:impact:${mode}`, pack.lifeImpacts[mode]);
+  const verdict = pickRegionalVariant(`${code}:v:${result.verdict}`, pack.verdicts[result.verdict]);
+
+  return finalizeBeats(
+    [
       {
-        id: 'intro',
-        kicker: intro.kicker,
-        words: tokenize(intro.text(ctx), intro.highlights?.(ctx)),
-        filmCredit: toCredit(intro),
-        speaker: toSpeaker(intro, code),
+        id: `${mode}-hook`,
+        kicker: hook.kicker,
+        words: tokenize(hook.text(ctx), hook.highlights?.(ctx)),
+        filmCredit: toCredit(hook),
+        speaker: toSpeaker(hook, code),
         cameraEffect: 'slam',
         minDurationMs: 2500,
       },
       {
-        id: 'reality',
-        kicker: reality.kicker,
-        words: tokenize(reality.text(ctx), reality.highlights?.(ctx)),
-        filmCredit: toCredit(reality),
-        speaker: toSpeaker(reality, code),
-        cameraEffect: 'pan-up',
-        minDurationMs: 2600,
+        id: `${mode}-truth`,
+        kicker: truth.kicker,
+        statCallout: {
+          text: result.headlineMetricValue,
+          tone: result.headlineMetricTone,
+        },
+        words: tokenize(truth.text(ctx), truth.highlights?.(ctx)),
+        filmCredit: toCredit(truth),
+        speaker: toSpeaker(truth, code),
+        cameraEffect: result.headlineMetricTone === 'crimson' ? 'shake' : 'zoom-in',
+        minDurationMs: 2700,
       },
       {
-        id: 'work-days',
-        kicker: days.kicker,
+        id: `${mode}-impact`,
+        kicker: impact.kicker,
         statCallout: {
-          text: `${prod.workDaysRequired} ${prod.workDaysRequired === 1 ? 'DAY' : 'DAYS'}`,
-          tone: prod.workDaysRequired > 12 ? 'crimson' : prod.workDaysRequired > 4 ? 'gold' : 'emerald',
+          text: result.secondaryMetricValue,
+          tone: result.secondaryMetricTone,
         },
-        words: tokenize(days.text(ctx), days.highlights?.(ctx)),
-        filmCredit: toCredit(days),
-        speaker: toSpeaker(days, code),
-        cameraEffect: prod.workDaysRequired > 12 ? 'shake' : 'zoom-in',
-        minDurationMs: 2600,
-      },
-      {
-        id: 'surplus',
-        kicker: surplus.kicker,
-        statCallout: {
-          text: `${prod.surplusPercent}% SURPLUS`,
-          tone: result.canAfford ? 'emerald' : 'crimson',
-        },
-        words: tokenize(surplus.text(ctx), surplus.highlights?.(ctx)),
-        filmCredit: toCredit(surplus),
-        speaker: toSpeaker(surplus, code),
-        cameraEffect: result.canAfford ? 'zoom-in' : 'shake',
-        minDurationMs: 2600,
-      },
-      {
-        id: 'opportunity',
-        kicker: opp.kicker,
-        statCallout: {
-          text: `${result.futureMetricValue} (5 YRS)`,
-          tone: 'gold',
-        },
-        words: tokenize(opp.text(ctx), opp.highlights?.(ctx)),
-        filmCredit: toCredit(opp),
-        speaker: toSpeaker(opp, code),
+        words: tokenize(impact.text(ctx), impact.highlights?.(ctx)),
+        filmCredit: toCredit(impact),
+        speaker: toSpeaker(impact, code),
         cameraEffect: 'pan-up',
         minDurationMs: 2700,
       },
       {
-        id: 'verdict',
+        id: `${mode}-verdict`,
         kicker: verdict.kicker,
         statCallout: {
           text: verdictStamp,
@@ -212,64 +268,7 @@ export function buildLocalizedMonologue(
         cameraEffect: 'verdict-stamp',
         minDurationMs: 3000,
       },
-    ];
-  }
-
-  // 5 Life-Decision Modes (Car, Home, Shaadi, Quit Job, Startup)
-  const mode = result.mode as Exclude<DecisionMode, 'product'>;
-  const hook = pickRegionalVariant(`${code}:hook:${mode}`, pack.lifeHooks[mode]);
-  const truth = pickRegionalVariant(`${code}:truth:${mode}`, pack.lifeTruths[mode]);
-  const verdict = pickRegionalVariant(`${code}:v:${result.verdict}`, pack.verdicts[result.verdict]);
-
-  return [
-    {
-      id: `${mode}-hook`,
-      kicker: hook.kicker,
-      words: tokenize(hook.text(ctx), hook.highlights?.(ctx)),
-      filmCredit: toCredit(hook),
-      speaker: toSpeaker(hook, code),
-      cameraEffect: 'slam',
-      minDurationMs: 2500,
-    },
-    {
-      id: `${mode}-truth`,
-      kicker: truth.kicker,
-      statCallout: {
-        text: result.headlineMetricValue,
-        tone: result.headlineMetricTone,
-      },
-      words: tokenize(truth.text(ctx), truth.highlights?.(ctx)),
-      filmCredit: toCredit(truth),
-      speaker: toSpeaker(truth, code),
-      cameraEffect: result.headlineMetricTone === 'crimson' ? 'shake' : 'zoom-in',
-      minDurationMs: 2700,
-    },
-    {
-      id: `${mode}-impact`,
-      kicker: result.secondaryMetricLabel,
-      statCallout: {
-        text: result.secondaryMetricValue,
-        tone: result.secondaryMetricTone,
-      },
-      words: tokenize(result.safeTargetAdvice, {
-        [result.futureMetricValue]: 'box-gold',
-      }),
-      speaker: toTruthMascotSpeaker(result.secondaryMetricLabel, code),
-      cameraEffect: 'pan-up',
-      minDurationMs: 2700,
-    },
-    {
-      id: `${mode}-verdict`,
-      kicker: verdict.kicker,
-      statCallout: {
-        text: verdictStamp,
-        tone: verdictTone,
-      },
-      words: tokenize(verdict.text(ctx), verdict.highlights?.(ctx)),
-      filmCredit: toCredit(verdict),
-      speaker: toSpeaker(verdict, code),
-      cameraEffect: 'verdict-stamp',
-      minDurationMs: 3000,
-    },
-  ];
+    ],
+    code
+  );
 }

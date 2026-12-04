@@ -55,6 +55,10 @@ export interface UIStrings {
   replayBtn: string;
   nextLineBtn: string;
   receiptBtn: string;
+  statDaySingular: string;
+  statDayPlural: string;
+  statSurplusLabel: string;
+  statFiveYrsLabel: string;
   // Step 4
   receiptSubtitle: string;
   verdictLabel: string;
@@ -104,7 +108,8 @@ export interface LanguagePack {
   productOpportunity: readonly RegionalBeatVariant[];
   /** Verdict climax pools shared across modes */
   verdicts: Record<VerdictTier, readonly RegionalBeatVariant[]>;
-  /** Mode-specific hooks & blindfold-removing truths for the 5 life modes */
+  /** Mode-specific hooks, blindfold-removing truths & practical impact beats for the 5 life modes */
   lifeHooks: Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>;
   lifeTruths: Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>;
+  lifeImpacts: Record<Exclude<DecisionMode, 'product'>, readonly RegionalBeatVariant[]>;
 }
